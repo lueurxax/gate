@@ -97,6 +97,31 @@ func TestWaitCommandOfCodexQueuesMessage(t *testing.T) {
 	}
 }
 
+func TestCodexCommandConnects(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	created := s.post(s.anya.phone, "/api/v1/agents", `{"slug":"codex"}`).want(201)
+	command, token := created.text("codex_command"), created.text("token")
+	want := `codex mcp add gate --url ` + s.url + `/mcp && printf '\n[mcp_servers.gate.http_headers]\nAuthorization = "Bearer ` + token + `"\n' >> "${CODEX_HOME:-$HOME/.codex}/config.toml"`
+	if command != want {
+		t.Fatalf("codex_command = %s\nwant %s", command, want)
+	}
+
+	home := t.TempDir()
+	run := exec.CommandContext(t.Context(), "sh", "-c", command)
+	run.Env = append(os.Environ(), "CODEX_HOME="+home, "PATH="+s.standIn("codex",
+		`printf '[mcp_servers.%s]\nurl = "%s"\n' "$3" "$5" > "$CODEX_HOME/config.toml"`)+":"+os.Getenv("PATH"))
+	if out, err := run.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	config, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	s.ok(err)
+	want = "[mcp_servers.gate]\nurl = \"" + s.url + "/mcp\"\n\n[mcp_servers.gate.http_headers]\nAuthorization = \"Bearer " + token + "\"\n"
+	if string(config) != want {
+		t.Errorf("config.toml:\n%s\nwant\n%s", config, want)
+	}
+}
+
 // standIn puts a script in the place of a program and returns its folder.
 func (s *site) standIn(program, script string) string {
 	s.t.Helper()

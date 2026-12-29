@@ -86,7 +86,11 @@ func (s *server) createAgent(w http.ResponseWriter, r *http.Request, p core.Phon
 	// command removes that first. On a new laptop there is nothing to remove.
 	command := fmt.Sprintf(`claude mcp remove --scope user gate; claude mcp add --scope user --transport http gate %s/mcp --header "Authorization: Bearer %s"`,
 		s.config.PublicURL, token)
-	return map[string]string{"token": token, "connect_command": command}, err
+	// Codex replaces the old server together with its header. It has no option
+	// for a header, so the command adds these lines to the settings itself.
+	codex := fmt.Sprintf(`codex mcp add gate --url %s/mcp && printf '\n[mcp_servers.gate.http_headers]\nAuthorization = "Bearer %s"\n' >> "${CODEX_HOME:-$HOME/.codex}/config.toml"`,
+		s.config.PublicURL, token)
+	return map[string]string{"token": token, "connect_command": command, "codex_command": codex}, err
 }
 
 func (s *server) revokeAgent(_ http.ResponseWriter, r *http.Request, p core.Phone) (any, error) {
