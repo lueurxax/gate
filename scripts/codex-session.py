@@ -10,9 +10,11 @@ until the last wait has woken the chat and the chat has nothing left to do.
 SETTINGS is the folder where the command from the app has connected gate, HOOK
 the command line of allow-gate.py. The session works in the current folder, on
 your account and with your AGENTS.md. Your other MCP servers, plugins and hooks
-stay out of it, and so do the other folders that your sandbox may write to. All
-this is for one run: your settings don't change, and the chat is deleted. If
-you have thousands of chats, the deletion takes a minute.
+stay out of it, and so do the other folders that your sandbox may write to. Each
+run has its own temporary CODEX_HOME, so the chat stays out of your list.
+It shares your file-based sign-in without copying auth.json. It has a copy of your
+config.toml, so files that this one names need absolute paths. After a crash of
+the computer, delete ~/.codex/gate-e2e-* yourself.
 
 Every finished item of the chat is printed as a line of JSON. Nobody is here to
 answer, so a question to the owner is refused and printed with the type "asked".
@@ -24,10 +26,13 @@ import json
 import os
 import queue
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
+from pathlib import Path
 
 # Tools of your account and of your computer, and what outlives a chat.
 OFF = ("apps", "browser_use", "computer_use", "in_app_browser", "memories", "plugins", "remote_plugin", "skill_mcp_dependency_install")
@@ -37,9 +42,11 @@ WAKES = re.compile(r"/w/gtw_\S+ && codex queue ")
 class Codex:
     """`codex app-server`: every message is a line of JSON."""
 
-    def __init__(self, *options):
+    def __init__(self, home, *options):
         # A Codex that has started this script has left its own variables here.
-        env = {k: v for k, v in os.environ.items() if k == "CODEX_HOME" or not k.startswith("CODEX")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX")}
+        self.home = home
+        env["CODEX_HOME"] = home
         self.process = subprocess.Popen([os.environ.get("CODEX", "codex"), "app-server", *options], env=env, text=True,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.arrived, self.calls = queue.Queue(), 0
@@ -69,19 +76,20 @@ class Codex:
             if message.get("id") == self.calls and "method" not in message:
                 return message["result"] if "result" in message else sys.exit(f"codex: {method}: {message['error']['message']}")
 
-    def stop(self, chat):
-        try:
-            if chat:  # Codex reads the beginning of every chat you have before it deletes one
-                self.call("thread/delete", 600, threadId=chat)
-        finally:
-            self.process.terminate()
-            self.process.wait()
+    def stop(self):
+        self.process.terminate()
+        self.process.wait()
 
 
 def start(codex, settings, hook):
     """Starts a chat and returns its id. Without gate it doesn't start, and the model gets nothing."""
-    codex.call("initialize", clientInfo={"name": "gate-e2e", "version": "1"})
+    info = codex.call("initialize", clientInfo={"name": "gate-e2e", "version": "1"})
+    if not info.get("codexHome") or not os.path.samefile(info["codexHome"], codex.home):
+        sys.exit("codex did not use the temporary home")
     codex.send(method="initialized")
+    # The separate "codex queue" process reads the file, not app-server's -c.
+    codex.call("config/value/write", filePath=os.path.join(codex.home, "config.toml"),
+               keyPath="sqlite_home", value=codex.home, mergeStrategy="replace")
     gate = subprocess.run([os.environ.get("CODEX", "codex"), "mcp", "get", "gate", "--json"], env={**os.environ, "CODEX_HOME": settings},
                           stdout=subprocess.PIPE, check=True).stdout
     gate = {k: v for k, v in json.loads(gate)["transport"].items() if k in ("url", "http_headers")}
@@ -95,8 +103,9 @@ def start(codex, settings, hook):
         sandbox="workspace-write", approvalPolicy="on-request", approvalsReviewer="user", config={
             "mcp_servers": servers,
             "hooks.state": {h["key"]: {"trusted_hash": h["currentHash"]} if h.get("command") == hook else {"enabled": False} for h in hooks},
-            "projects": {os.getcwd(): {"trust_level": "trusted"}},  # otherwise Codex writes this into your settings
+            "projects": {os.getcwd(): {"trust_level": "trusted"}},  # otherwise Codex writes this into config.toml
             "sandbox_workspace_write.writable_roots": [],
+            "shell_environment_policy.set.CODEX_HOME": codex.home,
             "notify": [],
         })["thread"]["id"]
 
@@ -124,6 +133,8 @@ def follow(codex):
         elif method == "item/completed":
             show(item)
             running.discard(item["id"])
+            if "failed to queue session message" in (item.get("aggregatedOutput") or ""):
+                sys.exit("codex: a wait is over but can't wake the chat: " + item["aggregatedOutput"][-300:])
             if item["type"] == "commandExecution" and item["exitCode"] == 0 and WAKES.search(item["command"]):
                 due += 1
             if item["type"] == "userMessage" and item["content"][0].get("text", "").startswith("gate:"):
@@ -138,9 +149,23 @@ def main():
     settings, hook, prompt = sys.argv[1:]
     for name in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(name, lambda *_: sys.exit("stopped"))
+    # "codex queue" needs a saved chat. Keep the temporary profile private
+    # and outside the test folders that e2e.sh keeps after a failure.
+    profile = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").resolve()
+    with tempfile.TemporaryDirectory(prefix="gate-e2e-", dir=profile if profile.is_dir() else None) as home:
+        for name in ("auth.json", "auth.json.lock", "auth.lock", "AGENTS.md", "AGENTS.override.md"):
+            if (profile / name).is_file():
+                (Path(home) / name).symlink_to(profile / name)
+        if (profile / "config.toml").is_file():
+            shutil.copy(profile / "config.toml", home)
+        run(home, settings, hook, prompt)
+
+
+def run(home, settings, hook, prompt):
     options = [f"features.{name}=false" for name in OFF]
     options.append(f'hooks.PermissionRequest=[{{matcher="^Bash$",hooks=[{{type="command",command={json.dumps(hook)}}}]}}]')
-    codex, chat = Codex(*(word for option in options for word in ("-c", option))), None
+    options.append(f"sqlite_home={json.dumps(home)}")
+    codex = Codex(home, *(word for option in options for word in ("-c", option)))
     try:
         chat = start(codex, settings, hook)
         codex.send(id="turn", method="turn/start", params={"threadId": chat, "effort": "low", "input": [{"type": "text", "text": prompt}]})
@@ -148,7 +173,7 @@ def main():
     finally:
         for name in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(name, signal.SIG_IGN)
-        codex.stop(chat)
+        codex.stop()
 
 
 if __name__ == "__main__":
