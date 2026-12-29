@@ -32,9 +32,11 @@ func (token withToken) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func (s *site) connect(p person) agent {
+func (s *site) connect(p person) agent { s.t.Helper(); return s.connectOver(withToken(p.agent)) }
+
+func (s *site) connectOver(client http.RoundTripper) agent {
 	s.t.Helper()
-	transport := &mcp.StreamableClientTransport{Endpoint: s.url + "/mcp", MaxRetries: -1, HTTPClient: &http.Client{Transport: withToken(p.agent)}}
+	transport := &mcp.StreamableClientTransport{Endpoint: s.url + "/mcp", MaxRetries: -1, HTTPClient: &http.Client{Transport: client}}
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(s.t.Context(), transport, nil)
 	s.ok(err)
 	s.t.Cleanup(func() { _ = session.Close() })
