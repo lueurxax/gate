@@ -12,6 +12,7 @@ func TestCleanLineAndText(t *testing.T) {
 	tests := []struct{ name, in, line, text string }{
 		{"line breaks", "x\ny\tz", "x y z", "x\ny\tz"},
 		{"spaces", "  x \u00a0 y  ", "x y", "  x \u00a0 y  "},
+		{"a character that looks like a space", "x\u2800\u2800y", "x y", "x\u2800\u2800y"},
 		{"windows and old mac line ends", "x\r\ny\rz", "x y z", "x\ny\nz"},
 		{"control characters", "x\x07y\x1b[31m", "xy[31m", "xy[31m"},
 		{"hidden characters", "x" + tagLetter + variation + filler + override + "\u200by", "xy", "xy"},

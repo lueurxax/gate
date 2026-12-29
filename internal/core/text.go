@@ -15,7 +15,7 @@ func hidden(r rune) bool {
 func cleanLine(s string) string {
 	s = strings.Map(func(r rune) rune {
 		switch {
-		case unicode.IsSpace(r):
+		case unicode.IsSpace(r), r == '\u2800': // looks like a space, and an owner has to see all that they approve
 			return ' '
 		case hidden(r):
 			return -1
