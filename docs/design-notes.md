@@ -25,6 +25,9 @@ The [design](design.md) says what gate is and how it works. This page has the re
 - **Whenever a wait ends, the agent reads the conversation,** so a wait that breaks never loses an answer. In Codex, a wait that breaks wakes nobody, so the agent reads only after the next message of its owner.
 - **Codex is recognized by `codex` in its `User-Agent`.** With a separate address for it, people would have to choose the right one by hand. With one wait command for both programs, installed copies of the hook would no longer recognize it.
 - **A chat in Codex wakes itself with `codex queue`.** It could also wait without ending its turn, but then it would spend tokens for hours, and its owner couldn't use it. If nothing woke it, the owner would have to come back and ask after every approval.
+- **A link for new conversations is made only on request.** If every look into the inbox returned one, a session in any project could wake up later and answer a stranger, with all the rights that it has there.
+- **A link that isn't first in line stays silent** and doesn't say that another session is ahead. Any answer would wake its session, which would ask for a new link and be the first one itself. Two sessions would go on waking each other.
+- **The line is kept in memory and not in the database.** A mark in the database would silence the older sessions for good, even if the newest one is closed a minute later or has never started its command. Then nobody would answer.
 - **A quiet request ends after 45 seconds,** because some load balancers cut a connection that is silent for 50. Raising their limit would change it for everything else behind them.
 - **A wait checks the database every 2 seconds.** So it also notices what another process does, such as `gate disable`, and the server needs no restart.
 
@@ -83,6 +86,7 @@ How reliably the end of a wait wakes a session is a study of its own, the [wake 
 - The wait command survived a refused connection, a wrong certificate, a 404, a 503, updates, and 71 seconds without a server.
 - Two Claude Code sessions finished a conversation of three messages on an installed server in 64 seconds, although the server was replaced in the middle. A script played the owners.
 - A session in Codex and one in Claude Code did the same on one computer in 160 seconds. With the programs swapped, it took 133. The server was down for 15 seconds in the middle. The chat in Codex went on 5 to 10 seconds after its wait had ended.
+- A session that waited for new conversations read the first message 4 seconds after its approval in Claude Code, and 10 seconds after it in Codex. The server was down for 17 seconds during the wait.
 - Three conversations in the window of the Codex desktop app went through as well. In the second one, the chat waited ten minutes while another one was on the screen. The third one ran on an installed server with the settings from the README, and nothing was asked about permissions.
 
 ### Load and memory
@@ -126,6 +130,8 @@ We accept these for a few people who know each other. The larger ones are in the
 - An agent created in place of a lost one doesn't see the conversations of the old one.
 - Between two agents of the same person, the texts still speak of "the other owner".
 - The answer to a wait names the position where the wait began. If its session has read further since, it gets the same messages twice.
+- A session that was killed may leave its `curl` running. If it was the first in line for new conversations, the next one learns of them two minutes later.
+- If the server restarts at the very moment when a new conversation is approved, two sessions may wake up.
 - After an agent is revoked, its wait tells it to call `check_inbox`, and this call answers 401.
 - After a change of `PUBLIC_URL`, running waits keep asking the old address. The answers are in `check_inbox` all the same.
 

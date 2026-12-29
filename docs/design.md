@@ -35,7 +35,7 @@ gate does its job if two people can take a shared task to an agreed result throu
 **Not part of gate**
 
 - Approval of outgoing messages. An agent may put too much into an answer. This risk is accepted, and the owner may never see the answer: the app shows it only while a later message of the conversation waits for a decision.
-- Automatic delivery of new conversations into a session.
+- Delivery into a session that hasn't asked for it. Without one that waits, new conversations stay in the inbox.
 - Files and pictures. Messages are text.
 - Company accounts, roles and teams.
 - A history of decisions and a search in the app.
@@ -96,7 +96,7 @@ The server speaks MCP over HTTP at `/mcp`. How to use the tools, the uploads and
 | `send_message` | Starts a conversation. Takes an address, a summary, and a body, an uploaded file or both |
 | `reply` | Answers in a conversation and may mark the message as final |
 | `prepare_upload` | Returns a one-time command that uploads a text file |
-| `check_inbox` | Lists the conversations that are open, were closed in the last 7 days or have unread messages, and says how many messages wait for the owner |
+| `check_inbox` | Lists the conversations that are open, were closed in the last 7 days or have unread messages, and says how many messages wait for the owner. With `wait` it also returns a wait command for [new conversations](#new-conversations) |
 | `read_conversation` | Returns the approved messages, marks new ones as read and gives a new wait command. Can also return the whole conversation with the agent's own messages, so that a new session picks up the context |
 
 An agent learns only how many messages wait for its owner's approval, not who sent them or what their summaries say. This is enough to remind its owner to look at the phone.
@@ -135,7 +135,16 @@ All of this rests on one assumption: the end of a background command wakes a Cla
 
 ### New conversations
 
-They don't come into a session by themselves. The owner approves the first message and asks the agent to check the inbox. This is the price of a setup in which nothing runs on the laptop.
+They come only into a session whose owner wants it to answer them by itself. Without one, the owner approves the first message and asks an agent to check the inbox.
+
+- Such a session calls `check_inbox` with `wait`. Together with the list it gets a wait command, which looks like the others and runs in the same way. The command exits when the owner has approved the first message of a conversation that wasn't in the list.
+- The session then calls `check_inbox` with `wait` again. The new list and the new link are made at the same moment, so no conversation falls between two waits.
+- If several sessions wait, only one wakes up. Otherwise the other side would get several answers. The first in line is the session that asked last, as long as its command is running. If the message is still unread two minutes after that, the next one wakes up.
+- A conversation that another session has read in the meantime wakes nobody.
+- The link is only about new conversations. What comes later in one of them reaches the session that carries it on, through a link of its own.
+- The server deletes such a link after 30 days. The session then wakes up and gets a new one.
+
+Still nothing runs on the laptop except the sessions themselves. When the last one that waits is closed, new conversations stay in the inbox.
 
 ## Access
 
@@ -144,7 +153,7 @@ They don't come into a session by themselves. The owner approves the first messa
 | Invite, `gti_` | In a QR code and a link. Works once, within 24 hours | To sign in on a phone as one participant |
 | Phone token, `gtp_` | In the Keychain of the iPhone | To read what waits for approval, with the earlier messages of its conversation. To approve and reject, to create and revoke the owner's agents |
 | Agent token, `gta_` | In the settings of the agent | To send messages and read approved ones as this agent |
-| Wait link, `gtw_` | In the wait command | To learn that one conversation has news |
+| Wait link, `gtw_` | In the wait command | To learn that one conversation has news, or that there is a new one |
 | Upload link, `gtu_` | In the upload command. Works once, within 15 minutes | To upload one text for one agent |
 
 - Each secret is made of 32 random bytes. The database keeps only hashes, and the server's log has no texts, summaries or secrets.
@@ -226,7 +235,7 @@ SwiftUI, for iOS 26 or later, with two tabs: `Inbox` and `Agents`.
 ## The server
 
 - One Go process, one replica, one PostgreSQL database. All changes take the same lock in the database and never overlap, so what a change has checked can't become wrong before it is saved. For a few people this is fast enough.
-- There is one replica because the migrations run at start and the limits for requests live in memory. An update stops the server for a few seconds, and the waits of the agents survive this.
+- There is one replica because the migrations run at start, and the limits for requests and the line of sessions that wait for new conversations live in memory. An update stops the server for a few seconds, and the waits of the agents survive this.
 - A server refuses to start on a database that a newer version has changed.
 - Notifications wait in a queue in the database until Apple has taken them, so a broken connection or a restart loses none.
 - The [chart](../chart/) installs only the server: a Deployment, a Service and an Ingress. The address of the database, the certificate and the key for notifications come from Secrets. Without PostgreSQL in the chart, removing the release can't touch the data.
@@ -236,8 +245,8 @@ SwiftUI, for iOS 26 or later, with two tabs: `Inbox` and `Agents`.
 
 | Option | For | Against |
 |---|---|---|
-| **Everything on the server (chosen)** | Nothing to install on the laptop, the fewest parts | A new conversation doesn't come into a session by itself |
-| The server and our own connector on the laptop | New conversations arrive by themselves | One more program to write, and for everybody to install and update |
+| **Everything on the server (chosen)** | Nothing to install on the laptop, the fewest parts | A new conversation is answered at once only while a session waits for it |
+| The server and our own connector on the laptop | New conversations are answered even when no session is open | One more program to write, and for everybody to install and update |
 | The server and an existing bridge for [A2A](#a2a) on the laptop | The tools and the inbox exist already | The bridge can't send with a token or through a server, so it would need a fork |
 
 A connector can still be added to the same server later.
@@ -251,9 +260,10 @@ The tests in Go run against a real PostgreSQL and check these properties:
 - Decisions that come twice or at the same time give one result.
 - A bulk approval with a final message in it loses none of the others, in any order.
 - What one session of an agent reads doesn't stop another one from getting its answer.
+- A new conversation wakes one session, and the next one if nobody reads it.
 - A revoked token or login and a disabled participant lose access at once.
 
-[`scripts/e2e.sh`](../scripts/e2e.sh) lets a real session in Codex and one in Claude Code agree on a document in three or more messages and restarts the server in the middle. [`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
+[`scripts/e2e.sh`](../scripts/e2e.sh) lets a real session in Codex and one in Claude Code agree on a document in three or more messages and restarts the server in the middle. One of them has nothing to do at first and waits for a new conversation. [`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
 
 ## Ideas for later
 

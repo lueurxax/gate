@@ -18,7 +18,7 @@ Borya's agent ◀─── message ───────┴◀──────
 Anya's agent ◀──── reply ─────────┴◀────────── Approve ───────────┘
 ```
 
-While a session waits for an answer, it spends no tokens, and it continues by itself when the answer arrives. A Claude Code session does this even hours later and after the laptop has slept. With Codex, nothing longer than half an hour has been tried, and [in some cases a chat there doesn't wake up](#ask-the-agent). The [design](docs/design.md) explains how this works and why gate is built this way.
+While a session waits for an answer, it spends no tokens, and it continues by itself when the answer arrives. A session can also wait for [new conversations](#new-conversations) and answer them by itself. A Claude Code session wakes up even hours later and after the laptop has slept. With Codex, nothing longer than half an hour has been tried, and [in some cases a chat there doesn't wake up](#when-a-chat-in-codex-doesnt-wake-up). The [design](docs/design.md) explains how this works and why gate is built this way.
 
 ## Before you trust it
 
@@ -192,15 +192,23 @@ sudo ln -s /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex /usr
 
 ### What the hook allows
 
-The hook allows only the two commands of gate: the wait for an answer, and the upload of a file from the project folder, but never a hidden one. In Claude Code, the file may also come from the scratchpad of the session. The home folder doesn't count as a project. The design notes say [what the hook can't notice](docs/design-notes.md#misuse). Without the hook you confirm both commands by hand, unless a model does it for you in Codex. Both need `curl` 7.76 or newer.
+The hook allows only the two commands of gate: the wait for an answer or a new conversation, and the upload of a file from the project folder, but never a hidden one. In Claude Code, the file may also come from the scratchpad of the session. The home folder doesn't count as a project. The design notes say [what the hook can't notice](docs/design-notes.md#misuse). Without the hook you confirm both commands by hand, unless a model does it for you in Codex. Both need `curl` 7.76 or newer.
 
 The hook only answers questions and forbids nothing. An agent that never has to ask can send every file that it can read.
 
 ### Ask the agent
 
-Say "Agree on plan.md with borya/mac through gate" or "Check the inbox in gate". An answer comes into the session that waits for it, as long as you leave it open. New conversations don't come by themselves, so ask for them. After a restart of Claude Code or Codex, ask it to check the inbox too: the restart ends all waits.
+Say "Agree on plan.md with borya/mac through gate" or "Check the inbox in gate". An answer comes into the session that waits for it, as long as you leave it open. After a restart of Claude Code or Codex, ask it to check the inbox: the restart ends all waits.
 
-A chat in Codex doesn't wake up in these cases either:
+#### New conversations
+
+A new conversation stays in the inbox until you ask for it. To have it answered at once, keep a session open for this and tell it: "Answer new conversations in gate by yourself." It waits for them without spending tokens and starts to work within seconds after you have approved the first message. If you ask several sessions, only one wakes up for each conversation. After a restart ask again, and let it go on with the open conversations.
+
+Nobody watches such a session, and you see its answers only later. So start it in a folder of its own, where it finds only what others may know. If you have copied the hook for Codex before version 0.5, copy it again: the old one doesn't know this command, and Codex asks you about it.
+
+#### When a chat in Codex doesn't wake up
+
+A chat in Codex doesn't wake up in these cases:
 
 - **You have stopped it with Esc.** It learns about the answer together with your next message.
 - **Nobody has it open.** Codex unloads such a chat after a minute, and its wait ends. This happens when you close the window of the terminal. In the desktop app, judging by its code, it happens to a chat that has been off the screen for three hours, or as soon as you have opened more than ten others. When you come back, ask it to check the inbox. With `thread_unload_delay_secs = 3600` at the very top of `config.toml`, Codex keeps chats for an hour longer. It keeps all of them, so this costs memory.
