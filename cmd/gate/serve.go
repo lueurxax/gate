@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lueurxax/gate/internal/core"
 	"github.com/lueurxax/gate/internal/push"
@@ -33,6 +34,10 @@ func serve(ctx context.Context, getenv func(string) string, out io.Writer) error
 	if address == "" {
 		address = ":8080"
 	}
+	rules, err := agentRules(getenv("RULES"))
+	if err != nil {
+		return err
+	}
 	log := slog.New(slog.NewJSONHandler(out, nil))
 	apns, err := newAPNs(getenv)
 	if err != nil {
@@ -47,7 +52,7 @@ func serve(ctx context.Context, getenv func(string) string, out io.Writer) error
 	svc := core.New(pool, core.Options{})
 
 	stopping := make(chan struct{})
-	config := web.Config{PublicURL: server, Log: log, Stopping: stopping}
+	config := web.Config{PublicURL: server, Log: log, Stopping: stopping, Rules: rules}
 	if apns != nil {
 		config.PushService = apns.Service()
 	} else {
@@ -106,6 +111,16 @@ func sweep(ctx context.Context, svc *core.Service, log *slog.Logger) {
 			return
 		}
 	}
+}
+
+// agentRules puts the rules of the server into one line and refuses what doesn't
+// fit into the instructions: a program may cut off the end without a warning.
+func agentRules(text string) (string, error) {
+	text = strings.Join(strings.Fields(text), " ")
+	if n := utf8.RuneCountInString(text); n > web.MaxRules {
+		return "", fmt.Errorf("RULES has %d characters, and agents can get only %d", n, web.MaxRules)
+	}
+	return text, nil
 }
 
 // newAPNs returns nil if nothing is set: then gate works without notifications.

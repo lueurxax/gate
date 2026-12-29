@@ -44,8 +44,8 @@ func TestCodexGetsItsOwnInstructions(t *testing.T) {
 		t.Errorf("a client gets the words for another one:\n%s\n\n%s", codex, others)
 	}
 	for _, text := range []string{codex, others} {
-		if strings.Contains(text, "{{") || len(text) > 4096 {
-			t.Errorf("unfinished or too long, %d characters:\n%s", len(text), text)
+		if strings.Contains(text, "{{") {
+			t.Errorf("unfinished:\n%s", text)
 		}
 	}
 }

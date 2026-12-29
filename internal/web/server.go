@@ -22,9 +22,17 @@ import (
 	"github.com/lueurxax/gate/internal/core"
 )
 
+// MaxRules leaves room for the rest of the instructions, see instructionsFit in
+// the tests.
+const MaxRules = 300
+
 type Config struct {
 	PublicURL string // how agents reach the server, without a slash at the end
 	Log       *slog.Logger
+
+	// Rules are what the person who runs the server tells all agents, in one line
+	// of up to MaxRules characters. They come before what an owner asks for.
+	Rules string
 
 	// PushService is how phones call the service that takes our notifications.
 	// Empty if there is none.

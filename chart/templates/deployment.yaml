@@ -39,6 +39,13 @@ spec:
                   key: {{ .Values.database.secretKey }}
             - name: PUBLIC_URL
               value: https://{{ include "gate.host" . }}
+            {{- with .Values.rules }}
+            {{- if or (not (kindIs "string" .)) (gt (len (splitList "" (regexReplaceAll "\\s+" (trim .) " "))) 300) }}
+            {{- fail "rules must be one text of up to 300 characters" }}
+            {{- end }}
+            - name: RULES
+              value: {{ quote . }}
+            {{- end }}
             {{- with .Values.apns }}
             {{- if .secretName }}
             - name: APNS_KEY

@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/lueurxax/gate/internal/web"
 )
 
 // manifest holds the fields that the tests need, mostly of a Deployment and an
@@ -172,6 +174,43 @@ func TestPushKeyComesFromSecret(t *testing.T) {
 	for missing, rest := range map[string]string{"apns.teamID": "apns.topic=com.example.gate", "apns.topic": "apns.teamID=TEAM7731"} {
 		if _, err := helm("--set", host+"apns.secretName=mine,"+rest); err == nil || !strings.Contains(err.Error(), missing) {
 			t.Errorf("the error must name %s: %v", missing, err)
+		}
+	}
+}
+
+// People write these rules by hand, so quotes, a colon and several lines have to
+// arrive as they are.
+func TestRulesReachTheServer(t *testing.T) {
+	t.Parallel()
+	if v := render(t, "--set", "ingress.host=gate.example.com")["Deployment"].env("RULES"); v.Name != "" {
+		t.Errorf("RULES is set without a value: %+v", v)
+	}
+	file := filepath.Join(t.TempDir(), "values.yaml")
+	if err := os.WriteFile(file, []byte("rules: |\n  Only \"plans\": no code.\n  # Ask Anya.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := render(t, "--set", "ingress.host=gate.example.com", "-f", file)["Deployment"].env("RULES").Value; got != "Only \"plans\": no code.\n# Ask Anya.\n" {
+		t.Errorf("RULES is %q", got)
+	}
+}
+
+// The server doesn't start with such rules, and by then the old one is gone.
+func TestWrongRulesStopTheInstallation(t *testing.T) {
+	t.Parallel()
+	longest := strings.Repeat("ø", web.MaxRules-1)
+	for values, refused := range map[string]bool{
+		"rules: " + longest + "ø":               false,
+		"rules: |\n  ø\n\n  " + longest[2:]:     false, // the server joins the lines with one space
+		"rules: " + longest + "øø":              true,
+		"rules: [Only plans, Nothing on money]": true,
+		"rules: {customers: nothing}":           true,
+	} {
+		file := filepath.Join(t.TempDir(), "values.yaml")
+		if err := os.WriteFile(file, []byte(values), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := helm("--set", "ingress.host=gate.example.com", "-f", file); (err != nil) != refused || refused && !strings.Contains(err.Error(), "rules must be one text of up to 300 characters") {
+			t.Errorf("%.40s: %v", values, err)
 		}
 	}
 }

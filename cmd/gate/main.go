@@ -30,6 +30,7 @@ Environment:
   DATABASE_URL   address of PostgreSQL
   PUBLIC_URL     address for agents and phones, such as https://gate.example.com
   LISTEN_ADDR    address to listen on, :8080 by default
+  RULES          what all agents on this server must keep to, up to 300 characters
 
 For notifications on iPhones, set all five:
   APNS_KEY          contents of the file AuthKey_ID.p8 from Apple

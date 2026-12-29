@@ -8,6 +8,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"io"
 	"maps"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/lueurxax/gate/internal/core"
 	"github.com/lueurxax/gate/internal/dbtest"
+	"github.com/lueurxax/gate/internal/web"
 )
 
 // output collects what a command prints, also while it is still running.
@@ -115,7 +117,7 @@ func TestDisableAndStats(t *testing.T) {
 func TestWrongCommandsExplainThemselves(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{nil, {"help"}, {"invite"}, {"invite", "--name", "Anya", "--for", "anya"}, {"disable"}, {"disable", "a", "b"}, {"invite", "anya"}, {"serve", "now"}} {
-		if code, _, errs := command(t.Context(), nil, args...); code != 2 || !strings.Contains(errs, "gate invite --name") {
+		if code, _, errs := command(t.Context(), nil, args...); code != 2 || !strings.Contains(errs, "gate invite --name") || !strings.Contains(errs, "\n  RULES ") {
 			t.Errorf("gate %v: %d %q, want 2 and the usage", args, code, errs)
 		}
 	}
@@ -155,6 +157,38 @@ func TestPublicURLIsChecked(t *testing.T) {
 	}
 }
 
+func TestRulesReachAgentsOrStopServer(t *testing.T) {
+	t.Parallel()
+	env, svc := newEnv(t)
+	env["RULES"] = strings.Repeat("ø", web.MaxRules+1)
+	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second) // a server that has started would run forever
+	defer stop()
+	if code, _, errs := command(ctx, env, "serve"); code != 1 || !strings.Contains(errs, "RULES has 301 characters") || !strings.Contains(errs, "300") {
+		t.Errorf("rules that don't fit: %d %s", code, errs)
+	}
+
+	most := strings.Repeat("ø", web.MaxRules-len("Only plans and dates."))
+	env["RULES"] = "  Only plans\n  and dates." + most + "\n" // as a block in YAML
+	s := start(t, env)
+	defer s.stop()
+	invite, err := svc.CreateParticipant(t.Context(), "anya", "Anya")
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, _, err := svc.Login(t.Context(), invite, "ios")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var agent struct{ Token string }
+	if err := json.Unmarshal(s.post(t, phone, "/api/v1/agents", `{"slug":"laptop","description":"Agent"}`), &agent); err != nil {
+		t.Fatal(err)
+	}
+	hello := s.post(t, agent.Token, "/mcp", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
+	if !bytes.Contains(hello, []byte("approves more: Only plans and dates."+most+"\\n\\nSending")) {
+		t.Errorf("the agent doesn't get the rules: %s", hello)
+	}
+}
+
 // server is a running "gate serve".
 type server struct {
 	url       string
@@ -179,6 +213,27 @@ func start(t *testing.T, env map[string]string) *server {
 		}
 	}
 	return s
+}
+
+func (s *server) post(t *testing.T, token, path, body string) []byte {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), "POST", s.url+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode >= 300 {
+		t.Fatalf("%s: %d %s, %v", path, res.StatusCode, b, err)
+	}
+	return b
 }
 
 func TestHalfConfiguredPushStopsServer(t *testing.T) {

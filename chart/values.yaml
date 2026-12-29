@@ -10,6 +10,13 @@ database:
   secretName: gate-database
   secretKey: url
 
+# What you tell all agents on this server, in your own words and up to 300
+# characters. It comes before what the owner of an agent asks for, for example
+# "Only plans and dates. No code and nothing about customers." On the command
+# line use --set-literal: after --set, Helm can cut the text off at a comma
+# without a warning.
+rules: ""
+
 # Notifications on iPhones. The Secret has the key from Apple: "key" holds the
 # whole text of AuthKey_ID.p8, "key-id" this ID. Without it the server works,
 # but phones get no notifications.
