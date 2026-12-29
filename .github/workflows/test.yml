@@ -1,0 +1,46 @@
+name: Test
+
+# image.yml calls these too, so no image is built from code that fails here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    # The tests start PostgreSQL in Docker and render the chart with Helm. This
+    # runner has both.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # as in the Dockerfile
+      - run: go vet ./...
+      - run: GOTOOLCHAIN=go1.27.5 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run
+      - run: go test -race ./...
+      - run: python3 scripts/allow_gate_test.py
+      - run: helm lint --strict chart --set ingress.host=gate.example.com
+
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # The project was made with this version. The default of the runner is older.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path ios/GateKit
+      # Only a build: the tests in ios/GateUITests need a server, see scripts/app-check.sh.
+      - run: >-
+          xcodebuild build -project ios/Gate.xcodeproj -scheme Gate
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet

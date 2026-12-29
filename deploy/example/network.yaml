@@ -1,0 +1,46 @@
+# Where the server may connect: the DNS of the cluster, its database and the
+# servers of Apple. Nothing else in the cluster and nobody else outside. Requests
+# to the server are not limited here.
+#
+# /readyz doesn't show a mistake in these rules, because the connections to the
+# database are already open. Try a change on a temporary pod first: one with the
+# label app.kubernetes.io/name: gate and without app.kubernetes.io/instance is
+# under the same rules and gets no requests.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: gate
+  policyTypes: [Egress]
+  egress:
+    # CoreDNS has this label too.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gate-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    # The network of Apple. gate uses this port for notifications, so https to
+    # anywhere stays closed.
+    - to:
+        - ipBlock:
+            cidr: 17.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 2197

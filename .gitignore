@@ -1,0 +1,16 @@
+.DS_Store
+/bin/
+*.p8
+*.p12
+*.mobileprovision
+.env
+.env.*
+values.local.yaml
+xcuserdata/
+DerivedData/
+build/
+spikes/*/.run/
+__pycache__/
+.build/
+.superpowers/
+.claude/worktrees/

@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "gate.labels" . | nindent 4 }}
+spec:
+  # Not a value: migrations run at start and the limits of requests live in
+  # memory, so two servers must never work at the same time.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "gate.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "gate.selector" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gate
+          image: {{ include "gate.image" . | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.secretName }}
+                  key: {{ .Values.database.secretKey }}
+            - name: PUBLIC_URL
+              value: https://{{ include "gate.host" . }}
+            {{- with .Values.apns }}
+            {{- if .secretName }}
+            - name: APNS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName }}
+                  key: key
+            - name: APNS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName }}
+                  key: key-id
+            - name: APNS_TEAM_ID
+              value: {{ required "apns.teamID is required: the team that the key belongs to" .teamID | quote }}
+            - name: APNS_TOPIC
+              value: {{ required "apns.topic is required: the bundle ID of the app" .topic | quote }}
+            - name: APNS_ENVIRONMENT
+              value: {{ .environment | quote }}
+            {{- end }}
+            {{- end }}
+            - name: GOMEMLIMIT
+              # Without toJson a plain number from a file becomes 8.388608e+07.
+              value: {{ toJson .Values.goMemLimit | trimAll "\"" | quote }}
+          # The server listens only after its migrations. This gives them two
+          # minutes. Otherwise the liveness probe would interrupt a long one.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+          readinessProbe: # pings the database, for up to two seconds
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

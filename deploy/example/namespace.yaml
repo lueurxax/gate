@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gate
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    # Enforcement stops only pods. The warning also comes for a Deployment, so
+    # --dry-run=server shows it before anything is installed.
+    pod-security.kubernetes.io/warn: restricted

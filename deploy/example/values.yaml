@@ -1,0 +1,27 @@
+# gate at gate.example.com, behind Traefik and with a certificate from
+# cert-manager. The rest comes from chart/values.yaml.
+image:
+  # Without a digest the chart installs the tag in its appVersion. A tag can be
+  # moved to another image, but a digest can't. If you write one here, every
+  # update needs a new one:
+  #
+  #   docker buildx imagetools inspect ghcr.io/lueurxax/gate:v0.3.0
+  digest: ""
+# deploy/example/apns-secret.sh creates the Secret. The team and the bundle ID are
+# those of your build of the app. Without this block phones get no notifications.
+apns:
+  secretName: gate-apns
+  teamID: TEAM7731
+  topic: com.example.gate
+ingress:
+  host: gate.example.com
+  className: traefik
+  annotations:
+    cert-manager.io/issuer: letsencrypt
+    # Without this line Traefik would serve gate over http too, and tokens could
+    # go through the network as plain text.
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    # The paths /w/... and /u/... are secrets. These two keep them out of the logs
+    # and traces of Traefik, now and when somebody turns these on.
+    traefik.ingress.kubernetes.io/router.observability.accesslogs: "false"
+    traefik.ingress.kubernetes.io/router.observability.tracing: "false"

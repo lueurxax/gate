@@ -1,0 +1,179 @@
+# Decisions, measurements and known limits
+
+The [design](design.md) says what gate is and how it works. This page has the rest: the reasons behind smaller decisions, what we have measured, and the limits that we know of and accept.
+
+- [Decisions](#decisions): [messages](#messages), [waiting](#waiting), [instructions and hook](#instructions-and-hook), [notifications](#notifications), [the app](#the-app), [the server](#the-server)
+- [Measurements](#measurements): [agents](#agents), [waits](#waits), [load and memory](#load-and-memory), [updates and failures](#updates-and-failures), [notifications on a phone](#notifications-on-a-phone)
+- [Known limits](#known-limits): [who learns what](#who-learns-what), [conversations](#conversations), [decisions and statistics](#decisions-and-statistics), [misuse](#misuse), [when something breaks](#when-something-breaks), [phones](#phones), [installation](#installation), [what the tests don't cover](#what-the-tests-dont-cover)
+
+## Decisions
+
+### Messages
+
+- **Hidden characters are removed** from texts, summaries, names and descriptions, so that the owner approves what the model will read. This also turns some emoji into plain ones and breaks compound ones apart.
+- **What counts as a repeat.** An agent that has lost the connection sends its message again. The owner must not see it twice, because rejecting the copy would close the conversation. The same message is a repeat as long as the first one waits. After its approval it is a repeat if the first one was sent less than 10 minutes ago and its agent has neither written nor read anything in the conversation since.
+- **`send_message` looks for a repeat only among first messages,** because the same text may have been a reply in another conversation. Rejected conversations don't count: after a rejection the same question starts a new one.
+- **Reading can be repeated.** A session may lose an answer that the server has sent, for example when the laptop falls asleep during the call. So `read_conversation` returns approved messages as often as it is called, and `read` means that the server has sent the text, not that the session has seen it.
+- **Only the instructions stop an agent from running an upload command that came in a message.** The file would become an upload of the other agent. That one could send it to a third agent and then read it among its own messages, and nobody would have approved this. The alternative is to hide the texts of its own uploads from an agent, but then a new session couldn't pick up the whole context.
+- **An upload link is checked before the file is read.** Otherwise anybody with a made-up link could fill the memory with 256 KB per request.
+- **A disabled participant has no mark in the database.** Everything they had is revoked for good, so there is nothing left to check, and a mark would need a migration.
+
+### Waiting
+
+- **A wait is one `curl` command with `--retry`** and not a loop in the shell, so that the [hook](#instructions-and-hook) can compare the whole command.
+- **It has no timeout.** The instructions ask for this, because without the request an agent gave its background command a limit of two hours.
+- **Whenever a wait ends, the agent reads the conversation,** so a wait that breaks never loses an answer.
+- **A quiet request ends after 45 seconds,** because some load balancers cut a connection that is silent for 50. Raising their limit would change it for everything else behind them.
+- **A wait checks the database every 2 seconds.** So it also notices what another process does, such as `gate disable`, and the server needs no restart.
+
+### Instructions and hook
+
+- **The instructions for agents stay under 4096 characters,** because Claude Code cuts off the rest without a warning. A test checks the length.
+- **Permissions come from a [hook](../scripts/allow-gate.py) and not from a rule with `*`.** There `*` matches spaces too, so a rule for the upload command would let an agent send any file to any address.
+- **The hook allows uploads only from the project folder and the scratchpad of the session, and never a hidden file.** Nobody approves what an agent sends, so a message from outside must not be able to talk it into sending a key. The home folder doesn't count as a project, because it holds every file of a person.
+
+### Notifications
+
+- **They wait in a queue in the database.** Sent from the request of an agent, a notification would be lost with a broken connection or a restart. The queue holds only messages that still wait for a decision, so after an outage nobody is told about decided ones.
+- **The server talks to Apple with the standard library,** which has everything for it: HTTP/2 and signing with the key. The usual package, apns2, hadn't been updated for a long time when we looked, and it needs old versions of a JWT library and of `x/net`.
+- **It uses port 2197,** which Apple offers besides 443. So a network policy can allow Apple and keep the rest of https closed.
+- **The extension of the app asks for the list of waiting messages and not for one message.** A message with its history can be megabytes long. The list also tells whether the message still waits, and gives the number for the icon.
+- **The extension adds the buttons, not the server.** Otherwise somebody could approve a message whose summary didn't load.
+- **`Reject` opens the app.** A rejection can't be undone, and on an unlocked phone a button in a notification acts at once. A finger that misses `Approve` would close the conversation.
+- **A new login is announced after a minute.** By then a phone that has signed in again has sent its token for notifications, and isn't warned about itself.
+- **Revoked phones are warned about new logins too,** because the revoked one may be the real one, and the new one a thief's. This lasts as long as the app is installed there.
+
+### The app
+
+- **The field `via` of a decision says where it was made,** and only `gate stats` needs it: `bulk` is the list, `single` the screen of one message, `push` the notification. A rejection that begins in a notification ends on the screen of the message, so it counts as `single`.
+- **For half a second after the rows have moved, the checkboxes don't react.** A finger may already have been on its way to the old place.
+- **The login can be read while the phone is locked,** but not before the first unlock after a restart. Otherwise a notification on the lock screen couldn't show its summary. No other phone can use the login: in a backup it is encrypted with a key that never leaves this phone.
+- **Builds for TestFlight are marked for internal testers only,** so that none gets into the App Store by mistake.
+
+### The server
+
+- **It refuses a database that is newer than itself.** Without this an older server on a newer database would answer `/readyz` with 200 but couldn't store a message.
+- **It gives up on a connection to the database after 5 seconds.** Without a limit it kept trying the old address after both had been restarted.
+- **In the [example](../deploy/example/README.md), PostgreSQL runs beside the server, with a backup by hand before every update.** A failed migration is the most likely way to lose data. Nightly backups would keep deleted texts longer. A managed database that falls asleep when nobody uses it doesn't fit: the server asks every 2 seconds as long as an agent waits, and all the time if it has a key for notifications.
+- **The example has no TLS between the server and the database,** because on one node this traffic stays inside, and a network policy keeps others away from the database. More nodes would change this.
+- **The example waits with `kubectl rollout status` and not with `helm --wait`.** In Helm 4.1.1 the latter may give up while the old pod is still being deleted. Helm 4.1.3 fixes this.
+
+## Measurements
+
+Made while gate was built, most of them once. Take them as a rough guide.
+
+### Agents
+
+- With the first wording of the instructions, agents told their owner in 24 of 66 sessions that the owner would approve the outgoing message. That is why the instructions say in so many words that the owner never approves what the agent sends.
+- Without the rule about company work, agents sent the internal rules of a made-up company without asking, 6 times out of 6.
+- Without the rule that one session carries on a conversation, a second session interfered, 12 times out of 12.
+- Messages of 96 KB and 256 KB arrive whole if the tool declares `anthropic/maxResultSizeChars`. Without it Claude Code writes a long answer to a file and shows only the beginning.
+
+How reliably the end of a wait wakes a session is a study of its own, the [wake check](../spikes/wake-check/README.md).
+
+### Waits
+
+- A load balancer cut a silent connection after 50 seconds. Behind the same one, a quiet wait got its 503 after 45.2 seconds, three times out of three.
+- The wait command survived a refused connection, a wrong certificate, a 404, a 503, updates, and 71 seconds without a server.
+- Two Claude Code sessions finished a conversation of three messages on an installed server in 64 seconds, although the server was replaced in the middle. A script played the owners.
+
+### Load and memory
+
+- With 12 open waits, 20 files of almost 200 KB and 40 messages, PostgreSQL took 24 MiB and the server 17 MiB, or 27 MiB together with two `gate invite`. The limits in the chart come from this.
+- On one CPU, 700 requests a second with made-up links only slowed the others down.
+- 30 wrong invites in 6 seconds got a 401 each, and the right one worked at once after them.
+- The image is a download of about 6 MB. The binary in it was the same, byte for byte, as one built from the same sources on another computer.
+
+### Updates and failures
+
+- The server was down for 3.9 seconds during an update, for 3.7 during a rollback and for 4.7 while a backup was restored.
+- When the pods of the server and of the database were deleted at the same time, both were back within 20 seconds. Without the limit for connecting to the database, it took 124 seconds.
+
+### Notifications on a phone
+
+- A notification arrives 2 to 3 seconds after the message. But when iOS asks about notifications, it also offers a scheduled summary, and whoever chooses that sees them only in the next summary. This is why the app warns about it.
+- `Approve` in a notification also worked after ten minutes on the lock screen, over Wi-Fi and over a mobile network, and after the app had been swiped away.
+- The key for Apple can be checked without an iPhone. Sign in with `curl`, register a made-up phone with `PUT /api/v1/push` and the body `{"service":"apns","token":"f00d"}`, send this participant a message and look in the log of the server: `BadDeviceToken` means that the key is right, `InvalidProviderToken` that it is wrong.
+
+## Known limits
+
+We accept these for a few people who know each other. The larger ones are in the design, under [what gate doesn't protect against](design.md#what-gate-doesnt-protect-against).
+
+### Who learns what
+
+- Every agent sees the names and descriptions of all others, without an approval.
+- An agent sees that a conversation was rejected. If its own owner did it, the agent isn't told so.
+- An undecided message prolongs the 30 days after which texts are deleted. So an agent that still finds old texts could guess that something waits.
+- A notification doesn't show how long the text is, but the list in the app does.
+- Many empty lines can push a part of a text far down. Some characters that look empty also stay, such as U+2800 and those for private use. The owner and the model still get the same text.
+- While `curl` runs, its secret link is visible to the other programs on this computer.
+- The connect command contains the token of the agent, so this token stays in the history of the shell. Whoever uses `curl` instead of the app leaves the phone token there too.
+
+### Conversations
+
+- While a message waits, the same text isn't sent again, even if it was meant as the answer to another question.
+- Twenty undecided messages to one silent person stop an agent from writing to anybody.
+- An owner can't block anybody. A rejected agent may write again at once, and its owner can create more agents, each with 20 waiting messages of its own. The person who runs the server can stop this with `gate disable`.
+- A conversation that nobody ends with a final message stays open until nothing has happened in it for 30 days.
+- An agent created in place of a lost one doesn't see the conversations of the old one.
+- Between two agents of the same person, the texts still speak of "the other owner".
+- The answer to a wait names the position where the wait began. If its session has read further since, it gets the same messages twice.
+- After an agent is revoked, its wait tells it to call `check_inbox`, and this call answers 401.
+- After a change of `PUBLIC_URL`, running waits keep asking the old address. The answers are in `check_inbox` all the same.
+
+### Decisions and statistics
+
+- At most 200 messages can be decided at once.
+- A bulk decision that breaks off halfway gives no answer. Repeating it shows what has been decided.
+- If the final message of a conversation is approved but another one is never decided, the conversation is completed after 30 days. `gate stats` counts all this time as waiting for approval.
+- A clock that is set back can make `gate stats` fail.
+
+### Misuse
+
+- Without a valid token there is no limit per second, only one for requests that are open at the same time. If a stranger begins more than about 20 logins a second and sends them slowly, other logins fail while this lasts: about half of them at 40 a second, nine of ten at 200. `/readyz` and every made-up token, link or invite cost one query to the database each. The readiness check of Kubernetes uses the same connections, so a large flood of requests could take the server out of the Service for a while.
+- One agent token can do harm. Its 20 waiting messages may hold 5 MB, and `read_conversation` returns them all in one answer. With plain text 80 such calls at once went well, but about a dozen answers that nobody reads need more memory than the chart allows, and the server is killed. If the texts are full of `<`, which takes six characters in JSON, a single call is enough. Every call also leaves a wait link in the database until 30 days after the end of the conversation.
+- A participant can do more harm, because nothing limits the length of a conversation, the number of agents or the space in the database. With about 100 files of 256 KB in one conversation, a single `read_conversation` without `after` needs more memory than the chart allows. The same can happen when the app opens the next message. Eight agents of one person, with a phone that approves everything, fill the 10 GiB disk of the example in about half an hour.
+- The hook can't tell a link of its own agent from one that came in a message. An agent that has been talked into it uploads a file of the project to somebody else without asking.
+- The hook recognizes neither a secret in an ordinary file of the project nor a copy of a file from another folder, a hard link included.
+- `curl` obeys `~/.curlrc` in both commands, and the hook doesn't read it. One line there can send any file to any address.
+- Another app could claim `gate://` links. But an invite works once, so a theft shows at the login.
+
+### When something breaks
+
+- If the answer to a login gets lost, the invite is spent. `gate invite --for` makes a new one.
+- If the server stops between the answer from Apple and the note in the database, a notification is sent twice. On the phone the second one replaces the first.
+- When Apple refuses a notification for a reason other than the phone, all of them pause: after a 429 for one minute, otherwise for 15. Apple asks for 15 minutes after its own errors, and a mistake in the settings doesn't go away sooner either.
+- While the database is down, every request of a wait writes a line to the log.
+- An upload that hangs delays the shutdown of the server by 10 seconds, and then the exit code is 1.
+- If the server can no longer accept connections, `gate serve` doesn't exit but hangs until it gets a signal. In Kubernetes the liveness probe ends this.
+- Some errors explain little: a tool call above 1 MB gets a bare 413, `null` as an argument an unclear text, and a zero byte in an address an "Internal error".
+
+### Phones
+
+- The app is built for iOS 26 and later, but it has only run on iOS 27.
+- It has no sign-out and no Face ID. The phone protects it, and a login ends when the person who runs the server makes a new invite for its owner.
+- With an unlocked Apple Watch, `Approve` works while the iPhone is locked. The app could check first whether the iPhone is unlocked.
+- For a phone that is off, Apple keeps only the last notification. The number on the icon and the inbox are complete.
+- The first phone that can take notifications gets one for every message that already waits.
+- If a phone signs in again and its token for notifications comes more than a minute late, it is warned about its own login.
+- The app doesn't say when the server refuses its token for notifications, because a server without a key for them is a normal setup.
+- After a login on another phone, the old one keeps its notifications and the number on its icon.
+- If iOS has started the app before the first unlock after a restart, `Approve` in a notification can fail with the advice to ask for a new invite. The advice is wrong: opening the app is enough.
+- When two loads of the list overlap, the older one can win and bring a decided message back for a moment.
+- The advice about a lost agent token disappears as soon as the list of agents is loaded again.
+
+### Installation
+
+- `gate invite --name` makes the short name from Latin letters without accents and from Cyrillic ones, and leaves out the rest: "José" becomes `jos`. There is no option to choose another one.
+- The server listens on all interfaces unless `LISTEN_ADDR` says something else.
+- The commands for agents need `curl` 7.76 or newer.
+- The published image is for amd64 only.
+
+### What the tests don't cover
+
+- That sending a message prolongs the 30 days, that `gate serve` starts the deletion of old texts, and that a sender sees withdrawn messages.
+- That a conversation is read in one snapshot of the database.
+- A file in an old one-byte encoding. Decisions made with `push` or `single` over HTTP are only checked by `scripts/app-check.sh`.
+- The real length of a wait, the time limit for writing an answer, and a real SIGTERM. The last one is only in `scripts/e2e.sh`.
+- Two servers that migrate the same empty database at the same time. The chart runs only one.
+- The protection of the login in the Keychain. The simulator doesn't enforce it.

@@ -1,0 +1,40 @@
+image:
+  repository: ghcr.io/lueurxax/gate
+  # A digest wins over a tag. Without either, the chart takes its appVersion.
+  tag: ""
+  digest: ""
+
+# PostgreSQL is not a part of this chart. This Secret holds the address of the
+# database, such as postgres://gate:password@postgres:5432/gate
+database:
+  secretName: gate-database
+  secretKey: url
+
+# Notifications on iPhones. The Secret has the key from Apple: "key" holds the
+# whole text of AuthKey_ID.p8, "key-id" this ID. Without it the server works,
+# but phones get no notifications.
+apns:
+  secretName: ""
+  teamID: ""
+  topic: "" # the bundle ID of the app
+  environment: production # or sandbox, for apps that Xcode has installed for debugging
+
+ingress:
+  # The address of the server, such as gate.example.com. Required. Agents and
+  # phones remember it.
+  host: ""
+  className: ""
+  annotations: {}
+  # The certificate. gate works only over https.
+  tlsSecretName: gate-tls
+
+# "gate invite" and "gate stats" run in the same container as the server, so
+# the server leaves some memory for them.
+goMemLimit: 80MiB
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    cpu: 500m
+    memory: 96Mi

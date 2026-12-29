@@ -1,0 +1,608 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4A88D77F05B56DD0D9AE10E1 /* GateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 54B4BE068978DF1F02C479B2 /* GateKit */; };
+		88D0EFE108F45DBA7429F102 /* GateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 53CEFFC5B63F9103F6E4B33E /* GateKit */; };
+		ED55310FCDB29F41A98AB1E7 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4FD71F36A19BCAB8DBF547EE /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4C2B357737BE86D80E3D4581 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1719AF7F11A42A22AAC3CE02 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 199D77E360431374D77C7D03;
+			remoteInfo = NotificationService;
+		};
+		C7D36362C6A6143A0A6E63B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1719AF7F11A42A22AAC3CE02 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3A4D0B1F69D65EDA45F7E5C8;
+			remoteInfo = Gate;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		75906475BC2C425B01FBA9D2 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				ED55310FCDB29F41A98AB1E7 /* NotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		06D859DCD404FED53675A11E /* GateUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GateUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4FD71F36A19BCAB8DBF547EE /* NotificationService.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB61F8019B875B07B6732F13 /* Gate.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Gate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ED1D0F05BA4966A25FB151EC /* GateKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GateKit; path = GateKit; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B1D4E6F0A2C34B5D96E70F11 /* Exceptions for "Gate" folder in "Gate" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3A4D0B1F69D65EDA45F7E5C8 /* Gate */;
+		};
+		B1D4E6F0A2C34B5D96E70F22 /* Exceptions for "NotificationService" folder in "NotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 199D77E360431374D77C7D03 /* NotificationService */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0924BD3B9A4EC0D78D3FFB2A /* NotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B1D4E6F0A2C34B5D96E70F22 /* Exceptions for "NotificationService" folder in "NotificationService" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = NotificationService;
+			sourceTree = "<group>";
+		};
+		D3F4A0879207938B9BAE4772 /* GateUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = GateUITests;
+			sourceTree = "<group>";
+		};
+		E981CA5F0FC6C54A8DF2FD12 /* Gate */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B1D4E6F0A2C34B5D96E70F11 /* Exceptions for "Gate" folder in "Gate" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Gate;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		745910B5C2C35570C224E009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A88D77F05B56DD0D9AE10E1 /* GateKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2A924150D96178CC0D1884B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				88D0EFE108F45DBA7429F102 /* GateKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B3C09160B170EBE618153E7D /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				ED1D0F05BA4966A25FB151EC /* GateKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		BC5CFA0BBC80E89C61CD3393 = {
+			isa = PBXGroup;
+			children = (
+				B3C09160B170EBE618153E7D /* Packages */,
+				E981CA5F0FC6C54A8DF2FD12 /* Gate */,
+				D3F4A0879207938B9BAE4772 /* GateUITests */,
+				0924BD3B9A4EC0D78D3FFB2A /* NotificationService */,
+				D1C10C82ED41E0A290982D6E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D1C10C82ED41E0A290982D6E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AB61F8019B875B07B6732F13 /* Gate.app */,
+				06D859DCD404FED53675A11E /* GateUITests.xctest */,
+				4FD71F36A19BCAB8DBF547EE /* NotificationService.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		199D77E360431374D77C7D03 /* NotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7D789CB4F0EDB9B98B52D51 /* Build configuration list for PBXNativeTarget "NotificationService" */;
+			buildPhases = (
+				3967FB5D77CC46578B7C894C /* Sources */,
+				745910B5C2C35570C224E009 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0924BD3B9A4EC0D78D3FFB2A /* NotificationService */,
+			);
+			name = NotificationService;
+			packageProductDependencies = (
+				54B4BE068978DF1F02C479B2 /* GateKit */,
+			);
+			productName = NotificationService;
+			productReference = 4FD71F36A19BCAB8DBF547EE /* NotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		3A4D0B1F69D65EDA45F7E5C8 /* Gate */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48E4188507E002876A6E4971 /* Build configuration list for PBXNativeTarget "Gate" */;
+			buildPhases = (
+				0CB211C80099C1555E8F3E48 /* Sources */,
+				E2A924150D96178CC0D1884B /* Frameworks */,
+				A7C0F1D25B9E4A3388D6E011 /* Resources */,
+				75906475BC2C425B01FBA9D2 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				40531F76604E4345D8182001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E981CA5F0FC6C54A8DF2FD12 /* Gate */,
+			);
+			name = Gate;
+			packageProductDependencies = (
+				53CEFFC5B63F9103F6E4B33E /* GateKit */,
+			);
+			productName = Gate;
+			productReference = AB61F8019B875B07B6732F13 /* Gate.app */;
+			productType = "com.apple.product-type.application";
+		};
+		95F4FB5460C764EB9EEF8FC2 /* GateUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 69A31FB8891F973FFCB614D0 /* Build configuration list for PBXNativeTarget "GateUITests" */;
+			buildPhases = (
+				281F59A1B3709BAA22232FBE /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8783609DD49BD8BE2D66AC48 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D3F4A0879207938B9BAE4772 /* GateUITests */,
+			);
+			name = GateUITests;
+			packageProductDependencies = (
+			);
+			productName = GateUITests;
+			productReference = 06D859DCD404FED53675A11E /* GateUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1719AF7F11A42A22AAC3CE02 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					199D77E360431374D77C7D03 = {
+						DevelopmentTeam = R859U8DTY9;
+						ProvisioningStyle = Automatic;
+					};
+					3A4D0B1F69D65EDA45F7E5C8 = {
+						DevelopmentTeam = R859U8DTY9;
+						ProvisioningStyle = Automatic;
+					};
+					95F4FB5460C764EB9EEF8FC2 = {
+						DevelopmentTeam = R859U8DTY9;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 3A4D0B1F69D65EDA45F7E5C8;
+					};
+				};
+			};
+			buildConfigurationList = 2C457213E8B2215092755C61 /* Build configuration list for PBXProject "Gate" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = BC5CFA0BBC80E89C61CD3393;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0C5788D8AD688E9DE2F9BAFB /* XCLocalSwiftPackageReference "GateKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3A4D0B1F69D65EDA45F7E5C8 /* Gate */,
+				95F4FB5460C764EB9EEF8FC2 /* GateUITests */,
+				199D77E360431374D77C7D03 /* NotificationService */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A7C0F1D25B9E4A3388D6E011 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0CB211C80099C1555E8F3E48 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		281F59A1B3709BAA22232FBE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3967FB5D77CC46578B7C894C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		40531F76604E4345D8182001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 199D77E360431374D77C7D03 /* NotificationService */;
+			targetProxy = 4C2B357737BE86D80E3D4581 /* PBXContainerItemProxy */;
+		};
+		8783609DD49BD8BE2D66AC48 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3A4D0B1F69D65EDA45F7E5C8 /* Gate */;
+			targetProxy = C7D36362C6A6143A0A6E63B8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4D21ABFDAAC70EEBCCF83B24 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate.NotificationService;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		59B0C525B82BF7B506B6BDB9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = R859U8DTY9;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		664715DF12350C5804266455 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate.NotificationService;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		9BA96654B8C6FB2099025E40 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Gate/Gate.entitlements;
+				INFOPLIST_FILE = Gate/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		9FFFD8C4D570F2C0BE9D44DE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate.UITests;
+				SDKROOT = iphoneos;
+				TEST_TARGET_NAME = Gate;
+			};
+			name = Debug;
+		};
+		B07B2D1C9344CA454F3E374A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate.UITests;
+				SDKROOT = iphoneos;
+				TEST_TARGET_NAME = Gate;
+			};
+			name = Release;
+		};
+		B1EC7C6063BC5A2B7D4F7F58 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = R859U8DTY9;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F184FD7A977A4809ADB8A4AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Gate/Gate.entitlements;
+				INFOPLIST_FILE = Gate/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = xax.Gate;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2C457213E8B2215092755C61 /* Build configuration list for PBXProject "Gate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1EC7C6063BC5A2B7D4F7F58 /* Debug */,
+				59B0C525B82BF7B506B6BDB9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		48E4188507E002876A6E4971 /* Build configuration list for PBXNativeTarget "Gate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BA96654B8C6FB2099025E40 /* Debug */,
+				F184FD7A977A4809ADB8A4AB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		69A31FB8891F973FFCB614D0 /* Build configuration list for PBXNativeTarget "GateUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FFFD8C4D570F2C0BE9D44DE /* Debug */,
+				B07B2D1C9344CA454F3E374A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F7D789CB4F0EDB9B98B52D51 /* Build configuration list for PBXNativeTarget "NotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D21ABFDAAC70EEBCCF83B24 /* Debug */,
+				664715DF12350C5804266455 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		0C5788D8AD688E9DE2F9BAFB /* XCLocalSwiftPackageReference "GateKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GateKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		53CEFFC5B63F9103F6E4B33E /* GateKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GateKit;
+		};
+		54B4BE068978DF1F02C479B2 /* GateKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GateKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 1719AF7F11A42A22AAC3CE02 /* Project object */;
+}

@@ -1,0 +1,7 @@
+# Only the sources of the server reach the build. Without .git the binary doesn't
+# carry the commit, so the same sources always give the same binary.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
