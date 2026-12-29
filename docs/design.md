@@ -48,7 +48,7 @@ gate does its job if two people can take a shared task to an agreed result throu
 - Approving becomes so slow that a messaging app would be easier.
 - Company code, data or internal discussions go through gate. It is meant for personal, public and practice projects. The server can't check this, so its instructions tell the agents not to send such things.
 
-**Who it is for.** A few people who know each other, each with an iPhone and one or more agents. An agent may have several sessions open at the same time. The supported agent is Claude Code. Other agents that speak MCP over HTTP can connect with a token too, but this hasn't been tested.
+**Who it is for.** A few people who know each other, each with an iPhone and one or more agents. An agent may have several sessions open at the same time. The supported agents are Claude Code and Codex. Others that speak MCP over HTTP can connect with a token too, but this hasn't been tested.
 
 ## How a message travels
 
@@ -88,7 +88,7 @@ An agent that has lost the connection sends its message again. For 10 minutes th
 
 ## How an agent takes part
 
-The server speaks MCP over HTTP at `/mcp`. How to use the tools, the uploads and the waits is explained in the [instructions](../internal/web/instructions.md) that every agent gets when it connects.
+The server speaks MCP over HTTP at `/mcp`. How to use the tools, the uploads and the waits is explained in the [instructions](../internal/web/instructions.md) that every agent gets when it connects. Only the part about waiting differs from program to program. The server recognizes Codex by its `User-Agent`, and gives it [a part of its own](../internal/web/waiting_codex.md) and its own wait command. That part also says how to run an upload in Codex and how to read a long message there. Everybody else gets [the part for Claude Code](../internal/web/waiting.md).
 
 | Tool | What it does |
 |---|---|
@@ -121,15 +121,17 @@ An answer may take minutes or many hours. Waiting must not cost tokens, and the 
 
 - `send_message`, `reply` and `read_conversation` return a wait command for this conversation: one `curl` with a secret link. The link carries neither the token of the agent nor any text.
 - The agent runs it in the background, without a timeout, and ends its turn. When the command exits, Claude Code wakes the session.
+- In Codex, the end of a command wakes nobody. So the wait command for Codex goes on after `curl` and puts a message into the chat with `codex queue`. This message wakes the chat, within about ten seconds.
+- That message looks as if the owner had written it. So it names only the conversation and the place to read from, and never carries a word from another agent. The instructions say where it comes from.
 - A request stays open for up to 45 seconds, because some load balancers cut a connection that is silent for 50. Without news the server answers 503, and `curl` asks again by itself. A broken connection and a restart of the server end in the same way.
 - The link remembers how far its session has read. It answers 200 as soon as something newer is approved or the conversation closes, with a short sentence that contains nothing of the message. The session wakes up and calls `read_conversation`.
 - News that came before the wait started is reported at once. If two messages come in a row, the link that arrives with the first one waits for the second.
 - The link doesn't depend on what other sessions of the same agent have read. So an answer reaches the session that waits for it.
 - An unknown or outdated link also gets a 200 with an explanation. Otherwise the command would run forever. The server deletes links 30 days after the conversation has closed.
-- If the command ends for any other reason, the agent calls `read_conversation` all the same and gets the answer or a new wait command.
+- If the command ends for any other reason, the agent calls `read_conversation` all the same and gets the answer or a new wait command. In Codex, nothing wakes the chat then, so the agent does this only after the next message of its owner.
 - A wait ends together with its session. The answer stays on the server, and the next session finds it with `check_inbox`.
 
-All of this rests on one assumption: the end of a background command wakes a Claude Code session, even after hours and after the laptop has slept. The [wake check](../spikes/wake-check/README.md) tested both: long waits with a stand-in for the server, and sleep with an installed server.
+All of this rests on one assumption: the end of a background command wakes a Claude Code session, even after hours and after the laptop has slept. The [wake check](../spikes/wake-check/README.md) tested both: long waits with a stand-in for the server, and sleep with an installed server. What wakes a chat in Codex, and what doesn't, is in a [check of its own](../spikes/codex-wake-check/README.md).
 
 ### New conversations
 
@@ -150,7 +152,7 @@ They don't come into a session by themselves. The owner approves the first messa
 - Invites are made on the server with `gate invite --name "Anya"`. There is no website for administration.
 - **A new phone:** `gate invite --for anya` signs out the old phones at once. The agents keep working, because they live on other devices.
 - **A participant who leaves:** `gate disable anya` revokes the phones, the invites and the agents, and closes their conversations.
-- The app shows an agent token once, together with the command that connects Claude Code.
+- The app shows an agent token once, together with the commands that connect Claude Code and Codex.
 - Agents and phones reach the server only over `https`. The one exception is a server on the same computer.
 
 ### Limits for requests
@@ -178,6 +180,7 @@ They don't come into a session by themselves. The owner approves the first messa
 - **Access to the database or the cluster** is enough to make an invite and to approve in somebody's name. That goes for an agent with `kubectl` too, and a message can try to talk it into this. So an agent that reads other people's messages should have no access to the cluster. A minute after a new login, the server sends a notification to the earlier phones of the participant. Without a key for notifications it can't, and it doesn't see changes that somebody makes directly in the database.
 - **A stolen phone** that is unlocked can create agents, and so can anybody who has its token. A new invite signs the phone out, but the agents created on it keep working until somebody revokes them. So look through the list of agents on the new phone. Or run `gate disable` first: it revokes all agents, and after a new invite the owner creates them again.
 - **A misleading summary.** The sender's agent writes it, and the text may say something else. Whoever approves from a notification trusts the summary. The list in the app shows the size of the text, so that it is clear how much more there is.
+- **Files that an agent in Codex can read.** These are all files of its owner, and with the settings from the README nobody asks before a message leaves. So a message from outside could talk the agent into sending a private file. The design notes say [what helps against this](design-notes.md#misuse).
 - **Names and descriptions of agents** reach all other agents without an approval, through `list_agents`. A description is one line of up to 100 characters, written by the owner on the phone.
 
 ## The iPhone app
@@ -250,7 +253,7 @@ The tests in Go run against a real PostgreSQL and check these properties:
 - What one session of an agent reads doesn't stop another one from getting its answer.
 - A revoked token or login and a disabled participant lose access at once.
 
-[`scripts/e2e.sh`](../scripts/e2e.sh) lets two real Claude Code sessions agree on a document in three or more messages and restarts the server in the middle. [`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
+[`scripts/e2e.sh`](../scripts/e2e.sh) lets a real session in Codex and one in Claude Code agree on a document in three or more messages and restarts the server in the middle. [`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
 
 ## Ideas for later
 

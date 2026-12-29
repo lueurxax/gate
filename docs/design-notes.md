@@ -4,7 +4,7 @@ The [design](design.md) says what gate is and how it works. This page has the re
 
 - [Decisions](#decisions): [messages](#messages), [waiting](#waiting), [instructions and hook](#instructions-and-hook), [notifications](#notifications), [the app](#the-app), [the server](#the-server)
 - [Measurements](#measurements): [agents](#agents), [waits](#waits), [load and memory](#load-and-memory), [updates and failures](#updates-and-failures), [notifications on a phone](#notifications-on-a-phone)
-- [Known limits](#known-limits): [who learns what](#who-learns-what), [conversations](#conversations), [decisions and statistics](#decisions-and-statistics), [misuse](#misuse), [when something breaks](#when-something-breaks), [phones](#phones), [installation](#installation), [what the tests don't cover](#what-the-tests-dont-cover)
+- [Known limits](#known-limits): [who learns what](#who-learns-what), [conversations](#conversations), [Codex](#codex), [decisions and statistics](#decisions-and-statistics), [misuse](#misuse), [when something breaks](#when-something-breaks), [phones](#phones), [installation](#installation), [what the tests don't cover](#what-the-tests-dont-cover)
 
 ## Decisions
 
@@ -22,15 +22,21 @@ The [design](design.md) says what gate is and how it works. This page has the re
 
 - **A wait is one `curl` command with `--retry`** and not a loop in the shell, so that the [hook](#instructions-and-hook) can compare the whole command.
 - **It has no timeout.** The instructions ask for this, because without the request an agent gave its background command a limit of two hours.
-- **Whenever a wait ends, the agent reads the conversation,** so a wait that breaks never loses an answer.
+- **Whenever a wait ends, the agent reads the conversation,** so a wait that breaks never loses an answer. In Codex, a wait that breaks wakes nobody, so the agent reads only after the next message of its owner.
+- **Codex is recognized by `codex` in its `User-Agent`.** With a separate address for it, people would have to choose the right one by hand. With one wait command for both programs, installed copies of the hook would no longer recognize it.
+- **A chat in Codex wakes itself with `codex queue`.** It could also wait without ending its turn, but then it would spend tokens for hours, and its owner couldn't use it. If nothing woke it, the owner would have to come back and ask after every approval.
 - **A quiet request ends after 45 seconds,** because some load balancers cut a connection that is silent for 50. Raising their limit would change it for everything else behind them.
 - **A wait checks the database every 2 seconds.** So it also notices what another process does, such as `gate disable`, and the server needs no restart.
 
 ### Instructions and hook
 
-- **The instructions for agents stay under 4096 characters,** because Claude Code cuts off the rest without a warning. A test checks the length.
-- **Permissions come from a [hook](../scripts/allow-gate.py) and not from a rule with `*`.** There `*` matches spaces too, so a rule for the upload command would let an agent send any file to any address.
-- **The hook allows uploads only from the project folder and the scratchpad of the session, and never a hidden file.** Nobody approves what an agent sends, so a message from outside must not be able to talk it into sending a key. The home folder doesn't count as a project, because it holds every file of a person.
+- **The instructions for agents stay under 4096 characters,** because Claude Code cuts off the rest without a warning. A test checks the length. Codex puts only the first 250 or so into the prompt and the full text into the description of every tool, so the first lines have to be clear by themselves.
+- **Permissions come from a [hook](../scripts/allow-gate.py) and not from a rule with `*`.** There `*` matches spaces too, so a rule for the upload command would let an agent send any file to any address. A rule of Codex looks only at the first words of a command, which is no better.
+- **The hook allows uploads only from the project folder, in Claude Code also from the scratchpad of the session, and never a hidden file.** Nobody approves what an agent sends, so a message from outside must not be able to talk it into sending a key. The home folder doesn't count as a project, because it holds every file of a person. A hidden folder doesn't either, because it holds settings and keys. The exceptions are the folders where the programs keep worktrees: `.claude/worktrees`, and only for Codex also `.codex/worktrees`. In the second one, the worktrees of all projects are together. So the hook can't tell if one of them belongs to a project in a hidden folder.
+- **In Codex, the project is the folder where the hook is started.** The event for the hook names the folder of the command, and the model chooses that one. Before version 0.166, the event named the folder of the chat instead. So the hook could have mistaken a file from another folder for one of the project. This is why the README asks for this version.
+- **In the settings, `|| exit 1` stands after the hook.** If its script is missing, Python ends with the code 2, and for both programs this means no. Without `|| exit 1`, Claude Code would then block every Bash command, and Codex every one that needs a permission.
+- **The connect commands change no permissions.** The README describes these as a step of their own.
+- **The connect command for Codex writes the token into `config.toml` itself,** because `codex mcp add` has no option for a header. It could read the token from an environment variable, but then people would have to set that variable themselves.
 
 ### Notifications
 
@@ -69,13 +75,15 @@ Made while gate was built, most of them once. Take them as a rough guide.
 - Without the rule that one session carries on a conversation, a second session interfered, 12 times out of 12.
 - Messages of 96 KB and 256 KB arrive whole if the tool declares `anthropic/maxResultSizeChars`. Without it Claude Code writes a long answer to a file and shows only the beginning.
 
-How reliably the end of a wait wakes a session is a study of its own, the [wake check](../spikes/wake-check/README.md).
+How reliably the end of a wait wakes a session is a study of its own, the [wake check](../spikes/wake-check/README.md), and [another one](../spikes/codex-wake-check/README.md) for Codex.
 
 ### Waits
 
 - A load balancer cut a silent connection after 50 seconds. Behind the same one, a quiet wait got its 503 after 45.2 seconds, three times out of three.
 - The wait command survived a refused connection, a wrong certificate, a 404, a 503, updates, and 71 seconds without a server.
 - Two Claude Code sessions finished a conversation of three messages on an installed server in 64 seconds, although the server was replaced in the middle. A script played the owners.
+- A session in Codex and one in Claude Code did the same on one computer in 160 seconds. With the programs swapped, it took 133. The server was down for 15 seconds in the middle. The chat in Codex went on 5 to 10 seconds after its wait had ended.
+- Two conversations in the window of the Codex desktop app went through as well. In the second one, the chat waited ten minutes while another one was on the screen.
 
 ### Load and memory
 
@@ -121,6 +129,19 @@ We accept these for a few people who know each other. The larger ones are in the
 - After an agent is revoked, its wait tells it to call `check_inbox`, and this call answers 401.
 - After a change of `PUBLIC_URL`, running waits keep asking the old address. The answers are in `check_inbox` all the same.
 
+### Codex
+
+- A chat that was stopped with Esc learns about an answer only together with the next message of its owner.
+- By default, a chat that nobody has open is unloaded after a minute, and its wait ends. `thread_unload_delay_secs` puts this off for all chats, at the price of memory.
+- With the approval policy `never`, a chat can wait only if it has no sandbox. Otherwise the command can't ask for the network.
+- `codex exec` ends together with its turn, so it can't wait at all.
+- The model sees about 40 KB of one answer from a tool and has to print the rest in parts.
+- If the wait breaks, or if it can't find the command `codex`, it ends without waking the chat.
+- Judging by the code of Codex, the end of a wait wakes only the chat that has started it. If that was a subagent, the owner's chat doesn't notice anything. The answer is in `check_inbox` all the same.
+- A second connect command replaces the table of gate in `config.toml`, together with the permissions in it.
+- An entry that somebody has written by hand as an inline table, `gate = { … }`, can't take the header that the connect command adds. Codex then doesn't start until the entry is rewritten as a table of its own.
+- The connect command for Codex doesn't work in the shell fish. Run it in `bash`.
+
 ### Decisions and statistics
 
 - At most 200 messages can be decided at once.
@@ -135,6 +156,9 @@ We accept these for a few people who know each other. The larger ones are in the
 - A participant can do more harm, because nothing limits the length of a conversation, the number of agents or the space in the database. With about 100 files of 256 KB in one conversation, a single `read_conversation` without `after` needs more memory than the chart allows. The same can happen when the app opens the next message. Eight agents of one person, with a phone that approves everything, fill the 10 GiB disk of the example in about half an hour.
 - The hook can't tell a link of its own agent from one that came in a message. An agent that has been talked into it uploads a file of the project to somebody else without asking.
 - The hook recognizes neither a secret in an ordinary file of the project nor a copy of a file from another folder, a hard link included.
+- In Codex, commands may read every file without asking. Only writing and the network are limited. With the settings from the README, messages leave without asking too. So an agent that has been talked into it can send any file, in the text of a message or as a copy in the project. Two things help. Both were tried with version 0.180:
+  - **Close the folders with private files,** for example `~/.ssh`, in a [permission profile](https://learn.chatgpt.com/docs/permissions) of Codex. From then on, the commands of gate stay in the sandbox too. So the profile has to open the network for the address of gate, and `network_proxy` has to be on under `[features]`. Without the network, an upload fails, and a wait hangs without a word. Without `network_proxy`, the network is open for every address. With the whole home folder closed, uploads fail even from a project inside it.
+  - **Let Codex ask before every message:** `approval_mode = "prompt"` in the tables `[mcp_servers.gate.tools.send_message]` and `[mcp_servers.gate.tools.reply]`, together with `approvals_reviewer = "user"` at the very top of `config.toml`. In the desktop app, the input field has to say `Ask for approval` too, or a model answers. In the terminal, the question shows only the first 60 characters of the text.
 - `curl` obeys `~/.curlrc` in both commands, and the hook doesn't read it. One line there can send any file to any address.
 - Another app could claim `gate://` links. But an invite works once, so a theft shows at the login.
 

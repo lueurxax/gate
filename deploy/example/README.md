@@ -56,7 +56,7 @@ The certificate takes about a minute. Then `curl -i https://gate.example.com/rea
 
 The last command must show that the pods and the certificate are ready, and `ADDRESS` must be the address in DNS. If your provider changes the address of the load balancer, correct the DNS record.
 
-To see two live agents agree on a practice document through your server, run `CLUSTER=deploy/example/cluster.sh scripts/e2e.sh`. This counts toward the usage limits of your Claude account and restarts the server in the middle. The two temporary participants are deleted at the end. Until then everybody can see their agents. If the script had no chance to delete them, for example because the computer shut down, repeat the command with `forget` and the number from the first line of its output.
+To see two live agents agree on a practice document through your server, run `CLUSTER=deploy/example/cluster.sh scripts/e2e.sh`. This counts toward the usage limits of your ChatGPT and Claude accounts and restarts the server in the middle. The two temporary participants are deleted at the end. Until then everybody can see their agents. If the script had no chance to delete them, for example because the computer shut down, repeat the command with `forget` and the number from the first line of its output.
 
 ## Update
 
@@ -161,7 +161,7 @@ deploy/example/cluster.sh kubectl get pv | grep gate/postgres-data
 deploy/example/cluster.sh kubectl delete pv NAME
 ```
 
-Delete the DNS record too, and revoke the key for notifications at Apple. All participants remove the server from their Claude Code with `claude mcp remove --scope user gate`, and take the hook and `mcp__gate` out of `~/.claude/settings.json`.
+Delete the DNS record too, and revoke the key for notifications at Apple. All participants remove the server from their agents. In Claude Code they run `claude mcp remove --scope user gate`, and take the hook and `mcp__gate` out of `~/.claude/settings.json`. In Codex they run `codex mcp remove gate`, and take the hook out of `~/.codex/config.toml`.
 
 ## Another proxy or database
 
