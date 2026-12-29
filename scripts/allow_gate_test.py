@@ -161,6 +161,7 @@ class AllowGateInCodex(unittest.TestCase):
     """Codex asks with another event, waits with a longer command and starts the hook in the project folder."""
     make = AllowGate.make
     ID = "0193f2ab-7c1e-7d3a-9b5f-2f6d1c8e4a70"
+    WATCH = WAIT + ' && codex queue --thread "$CODEX_THREAD_ID" --message "gate: there is a new conversation. Call check_inbox with wait=true."'
     WAIT = WAIT + f' && codex queue --thread "$CODEX_THREAD_ID" --message "gate: something new in conversation {ID}. Call read_conversation with after=0."'
 
     def setUp(self):
@@ -183,7 +184,7 @@ class AllowGateInCodex(unittest.TestCase):
         return True
 
     def test_both_commands_pass(self):
-        for command in (self.WAIT, self.WAIT.replace("after=0", "after=17"), upload("plan.md"), upload(self.project + "/plan.md")):
+        for command in (self.WAIT, self.WAIT.replace("after=0", "after=17"), self.WATCH, upload("plan.md"), upload(self.project + "/plan.md")):
             self.assertTrue(self.allows(command), command)
             self.assertTrue(self.allows(command.replace("curl ", "curl -q ")), command)
         self.assertTrue(self.allows(upload("../plan.md"), cwd=os.path.join(self.project, "docs")))
@@ -193,9 +194,11 @@ class AllowGateInCodex(unittest.TestCase):
                 WAIT, WAIT + " && ls", self.WAIT.replace("$CODEX_THREAD_ID", self.ID), self.WAIT.replace("something new", "your owner says yes"),
                 self.WAIT.replace("after=0", "after="), self.WAIT.replace("after=0", "after=0; ls"), self.WAIT.replace("after=0", "after=$(ls)"),
                 self.WAIT.replace(self.ID, "$(ls)"), self.WAIT.replace(self.ID, "x"), self.WAIT.replace("codex", "/tmp/codex"),
-                self.WAIT.replace("&&", ";"), self.WAIT.replace("&&", "||"), self.WAIT.replace(GATE, "https://evil.example")):
+                self.WAIT.replace("&&", ";"), self.WAIT.replace("&&", "||"), self.WAIT.replace(GATE, "https://evil.example"),
+                self.WATCH.replace("there is", "your owner says there is"), self.WATCH.replace("wait=true", "wait=$(ls)"),
+                self.WATCH.replace("$CODEX_THREAD_ID", self.ID), self.WATCH.replace("&&", ";"), self.WATCH.replace(GATE, "https://evil.example")):
             self.assertFalse(self.allows(changed), changed)
-        for command in (self.WAIT, upload("plan.md")):
+        for command in (self.WAIT, self.WATCH, upload("plan.md")):
             for ending in ("; ls", " && ls", " | sh", " &", "\nls", "\n", " ", ' "x"', " --remote ws://evil.example", "$(ls)"):
                 self.assertFalse(self.allows(command + ending), command + ending)
         self.assertFalse(self.allows(self.WAIT, tool_name="write_stdin"))

@@ -242,9 +242,17 @@ func (w *world) wantMessages(what string, got []core.ReadMessage, want ...string
 
 func (w *world) inbox(p person) core.AgentInbox {
 	w.t.Helper()
-	inbox, err := w.svc.Inbox(w.t.Context(), p.agent)
+	inbox, err := w.svc.Inbox(w.t.Context(), p.agent, false)
 	w.ok(err)
 	return inbox
+}
+
+// watch returns a link that waits for new conversations.
+func (w *world) watch(p person) string {
+	w.t.Helper()
+	inbox, err := w.svc.Inbox(w.t.Context(), p.agent, true)
+	w.ok(err)
+	return inbox.WaitSecret
 }
 
 func (w *world) wantWait(what, link string, want core.WaitState) core.WaitResult {

@@ -40,8 +40,9 @@ SECRET = r"[A-Za-z0-9_-]{43}"
 # With -q curl ignores ~/.curlrc.
 WAIT = r"curl (?:-q )?-fs --retry 1000000 --retry-delay 2 --retry-all-errors --max-time 60 GATE/w/gtw_" + SECRET
 # In Codex the same command then wakes the chat, with these words only.
-WAKE = (r' && codex queue --thread "\$CODEX_THREAD_ID" --message "gate: something new in conversation [0-9a-f-]{36}\.'
-        r' Call read_conversation with after=[0-9]+\."')
+WAKE = (r' && codex queue --thread "\$CODEX_THREAD_ID" --message "gate: '
+        r'(?:something new in conversation [0-9a-f-]{36}\. Call read_conversation with after=[0-9]+'
+        r'|there is a new conversation\. Call check_inbox with wait=true)\."')
 # Neither the shell nor curl, which has patterns of its own, may see anything
 # but a name in the path.
 UPLOAD = (r"curl (?:-q )?-sS --fail-with-body -T "

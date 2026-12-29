@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/lueurxax/gate/internal/core"
 )
 
@@ -24,6 +26,13 @@ func (s *server) wait(w http.ResponseWriter, r *http.Request) {
 			s.broken(r.Context(), "can't check a wait", "error", err)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
+		}
+		if result.State != core.WaitUnknown && result.ConversationID == uuid.Nil { // the link waits for new conversations
+			if s.line.wakes(result.AgentID, result.Made, result.State == core.WaitNews) {
+				say(w, http.StatusOK, "There is a new conversation. Call check_inbox with wait=true.")
+				return
+			}
+			result.State = core.WaitQuiet
 		}
 		switch result.State {
 		case core.WaitNews:

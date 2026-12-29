@@ -111,7 +111,7 @@ func TestAgentTokenGets401OnPhoneAPI(t *testing.T) {
 		}
 	}
 	s.do("GET", "", "/api/v1/pending", "", "Authorization", "Basic "+s.anya.phone).want(401)
-	if waits, err := s.svc.Inbox(t.Context(), s.anya.id); err != nil || waits.WaitingForOwner != 1 {
+	if waits, err := s.svc.Inbox(t.Context(), s.anya.id, false); err != nil || waits.WaitingForOwner != 1 {
 		t.Errorf("the message is decided without a phone: %+v, %v", waits, err)
 	}
 }

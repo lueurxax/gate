@@ -16,6 +16,7 @@ func TestNothingLeaksBeforeApproval(t *testing.T) {
 	s.approve(s.borya, opened.MessageID)
 	open := opened.ConversationID.String()
 	link := s.waitOf(borya, open)
+	_, watch := borya.watch()
 
 	// Two messages carry the marker: in a new conversation and in the open one.
 	fresh := anya.fields("send_message", args{"to": "borya/mac", "summary": marker, "body": "Text " + marker})["conversation_id"].(string)
@@ -26,10 +27,12 @@ func TestNothingLeaksBeforeApproval(t *testing.T) {
 		t.Helper()
 		seen := map[string]string{
 			"check_inbox":  borya.text("check_inbox", nil),
+			"and wait":     borya.text("check_inbox", args{"wait": true}),
 			"list_agents":  borya.text("list_agents", nil),
 			"read all":     borya.text("read_conversation", args{"conversation_id": open}),
 			"read new":     borya.text("read_conversation", args{"conversation_id": open, "after": 1}),
 			"wait":         s.get("", "/w/"+link).body,
+			"watch":        s.get("", watch).body,
 			"the log":      s.log.String(),
 			"wrong cursor": failure(borya, "read_conversation", args{"conversation_id": open, "after": 2}),
 			"wrong reply":  failure(borya, "reply", args{"conversation_id": open, "after": 2, "summary": "s", "body": "b"}),
@@ -41,10 +44,13 @@ func TestNothingLeaksBeforeApproval(t *testing.T) {
 				t.Errorf("%s: %s shows the message:\n%s", when, where, text)
 			}
 		}
+		if seen["watch"] != "" {
+			t.Errorf("%s: the wait for new conversations says %q", when, seen["watch"])
+		}
 		if seen["stranger"] != "No such conversation. Call check_inbox." || seen["blind reply"] != seen["stranger"] {
 			t.Errorf("%s: Borya's agent learns of a conversation: %q, %q", when, seen["stranger"], seen["blind reply"])
 		}
-		for _, where := range []string{"check_inbox", "read all", "read new"} {
+		for _, where := range []string{"check_inbox", "and wait", "read all", "read new"} {
 			if strings.Contains(seen[where], fresh) || !strings.Contains(strings.ReplaceAll(seen[where], `"`, ""), "waiting_for_your_owner: "+waiting) {
 				t.Errorf("%s: %s must show only the number %s:\n%s", when, where, waiting, seen[where])
 			}

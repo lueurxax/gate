@@ -78,7 +78,7 @@ func (s *Service) Read(ctx context.Context, a Agent, conversationID uuid.UUID, a
 			return err
 		}
 		if !th.closed() {
-			c.WaitSecret, err = newWait(ctx, tx, a, conversationID, th.delivered)
+			c.WaitSecret, err = s.newWait(ctx, tx, a, conversationID, th.delivered)
 		}
 		return err
 	})
@@ -97,6 +97,7 @@ func waitingForOwner(ctx context.Context, tx pgx.Tx, a Agent) (n int, err error)
 type AgentInbox struct {
 	Conversations   []InboxItem // the newest first
 	WaitingForOwner int         // see Conversation
+	WaitSecret      string      // opens the wait for new conversations, empty if nobody asked for it
 }
 
 // InboxItem describes a conversation only by what its agent may know: its own
@@ -111,9 +112,14 @@ type InboxItem struct {
 }
 
 // Inbox lists the conversations that go on, those closed in the last days and
-// any with unread messages whose text is still kept.
-func (s *Service) Inbox(ctx context.Context, a Agent) (inbox AgentInbox, err error) {
-	err = s.read(ctx, func(tx pgx.Tx) error {
+// any with unread messages whose text is still kept. With wait it also makes a
+// link, which fires for every conversation that isn't in this list yet.
+func (s *Service) Inbox(ctx context.Context, a Agent, wait bool) (inbox AgentInbox, err error) {
+	run := s.read
+	if wait {
+		run = s.write
+	}
+	err = run(ctx, func(tx pgx.Tx) error {
 		if err := liveAgent(ctx, tx, a); err != nil {
 			return err
 		}
@@ -136,7 +142,12 @@ func (s *Service) Inbox(ctx context.Context, a Agent) (inbox AgentInbox, err err
 		if inbox.Conversations, err = pgx.CollectRows(rows, pgx.RowToStructByPos[InboxItem]); err != nil {
 			return err
 		}
-		inbox.WaitingForOwner, err = waitingForOwner(ctx, tx, a)
+		if inbox.WaitingForOwner, err = waitingForOwner(ctx, tx, a); err != nil {
+			return err
+		}
+		if wait {
+			inbox.WaitSecret, err = s.newWatch(ctx, tx, a)
+		}
 		return err
 	})
 	if err != nil {

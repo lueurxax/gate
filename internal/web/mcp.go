@@ -246,7 +246,7 @@ func (s toolset) sent(sent core.Sent, cursor int) any {
 		Status         string    `json:"status"`
 		Cursor         int       `json:"cursor"`
 		WaitCommand    string    `json:"wait_command"`
-	}{sent.ConversationID, status, cursor, s.waitCommand(sent.WaitSecret, sent.ConversationID, cursor)}
+	}{sent.ConversationID, status, cursor, s.waitCommand(sent.WaitSecret, newsIn(sent.ConversationID, cursor))}
 }
 
 // waitCommand waits for news without spending the agent's tokens: curl asks
@@ -254,12 +254,19 @@ func (s toolset) sent(sent core.Sent, cursor int) any {
 // the command then puts a message into the chat. It says nothing that another
 // agent has written: for the model this is a message from the owner.
 // scripts/allow-gate.py compares both forms letter by letter.
-func (s toolset) waitCommand(link string, id uuid.UUID, after int) string {
+func (s toolset) waitCommand(link, message string) string {
 	command := "curl -fs --retry 1000000 --retry-delay 2 --retry-all-errors --max-time 60 " + s.config.PublicURL + "/w/" + link
 	if s.codex {
-		command += fmt.Sprintf(` && codex queue --thread "$CODEX_THREAD_ID" --message "gate: something new in conversation %s. Call read_conversation with after=%d."`, id, after)
+		command += ` && codex queue --thread "$CODEX_THREAD_ID" --message "gate: ` + message + `"`
 	}
 	return command
+}
+
+// The messages that such a command may put into a chat.
+const newConversation = "there is a new conversation. Call check_inbox with wait=true."
+
+func newsIn(conversation uuid.UUID, after int) string {
+	return fmt.Sprintf("something new in conversation %s. Call read_conversation with after=%d.", conversation, after)
 }
 
 func (s *server) prepareUpload(ctx context.Context, a core.Agent, _ struct{}) (any, error) {
@@ -271,13 +278,22 @@ func (s *server) prepareUpload(ctx context.Context, a core.Agent, _ struct{}) (a
 	}{id, "curl -sS --fail-with-body -T FILE " + s.config.PublicURL + "/u/" + link, "Replace FILE with the path. Valid for 15 minutes."}, err
 }
 
-func (s *server) inbox(ctx context.Context, a core.Agent, _ struct{}) (any, error) {
-	inbox, err := s.svc.Inbox(ctx, a)
+type inboxInput struct {
+	Wait bool `json:"wait,omitempty" jsonschema:"True only if your owner wants this session to answer new conversations by itself. Adds a wait_command that exits when there is one"`
+}
+
+func (s toolset) inbox(ctx context.Context, a core.Agent, in inboxInput) (any, error) {
+	inbox, err := s.svc.Inbox(ctx, a, in.Wait)
+	command := ""
+	if in.Wait {
+		command = s.waitCommand(inbox.WaitSecret, newConversation)
+	}
 	return struct {
 		Note          string           `json:"note"`
 		Conversations []core.InboxItem `json:"conversations"`
 		Waiting       int              `json:"waiting_for_your_owner"`
-	}{foreign, inbox.Conversations, inbox.WaitingForOwner}, err
+		WaitCommand   string           `json:"wait_command,omitempty"`
+	}{foreign, inbox.Conversations, inbox.WaitingForOwner, command}, err
 }
 
 type readInput struct {
@@ -322,7 +338,7 @@ func (s toolset) render(c core.Conversation) string {
 	}
 	fmt.Fprintf(&b, "conversation_id: %s\nwith: %s\nstatus: %s\ncursor: %d\nwaiting_for_your_owner: %d\n", c.ID, c.With, status, c.Cursor, c.WaitingForOwner)
 	if c.WaitSecret != "" {
-		fmt.Fprintf(&b, "wait_command: %s\n", s.waitCommand(c.WaitSecret, c.ID, c.Cursor))
+		fmt.Fprintf(&b, "wait_command: %s\n", s.waitCommand(c.WaitSecret, newsIn(c.ID, c.Cursor)))
 	}
 	if c.Purged {
 		b.WriteString("texts: deleted, nothing has happened here for 30 days\n")

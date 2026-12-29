@@ -275,6 +275,8 @@ func TestRevokedAgentValueCannotRead(t *testing.T) {
 	w.ok(w.svc.RevokeAgent(t.Context(), w.borya.phone, "mac")) // the token check has already passed
 	_, err := w.svc.Read(t.Context(), w.borya.agent, sent.ConversationID, nil)
 	w.fails("Read", err, core.ErrUnauthorized)
-	_, err = w.svc.Inbox(t.Context(), w.borya.agent)
-	w.fails("Inbox", err, core.ErrUnauthorized)
+	for _, wait := range []bool{false, true} {
+		_, err = w.svc.Inbox(t.Context(), w.borya.agent, wait)
+		w.fails("Inbox", err, core.ErrUnauthorized)
+	}
 }

@@ -99,3 +99,17 @@ func TestSweepDropsExpiredUploads(t *testing.T) {
 	w.approve(w.borya, sent.MessageID)
 	w.wantMessages("the message", w.read(w.borya, sent.ConversationID).Messages, "anya/laptop | s | # Plan | approved")
 }
+
+func TestSweepDropsOldWatches(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	old := w.watch(w.borya)
+	w.advance(29 * day)
+	young := w.watch(w.borya)
+	w.sweep()
+	w.wantWait("day 29", old, core.WaitQuiet)
+	w.advance(day)
+	w.sweep()
+	w.wantWait("day 30", old, core.WaitUnknown)
+	w.wantWait("made a day ago", young, core.WaitQuiet)
+}

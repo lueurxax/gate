@@ -211,7 +211,8 @@ func TestHookAllowsTheseCommands(t *testing.T) {
 		}
 		upload := strings.Replace(c.anya.fields("prepare_upload", nil)["command"].(string), "FILE", "plan.md", 1)
 		wait := c.anya.fields("send_message", args{"to": "borya/mac", "summary": "s", "body": "b"})["wait_command"].(string)
-		for _, command := range []string{upload, wait} {
+		watch, _ := c.anya.watch()
+		for _, command := range []string{upload, wait, watch} {
 			if out := allowed(command); !strings.Contains(out, c.ok) {
 				t.Errorf("%s: the hook says %q about %s", c.event, out, command)
 			}

@@ -144,7 +144,7 @@ func (s *Service) send(ctx context.Context, from Agent, d Draft, find func(pgx.T
 				return err
 			}
 		}
-		sent.WaitSecret, err = newWait(ctx, tx, from, sent.ConversationID, th.seen)
+		sent.WaitSecret, err = s.newWait(ctx, tx, from, sent.ConversationID, th.seen)
 		return err
 	})
 	if err != nil {
@@ -262,9 +262,18 @@ func (s *Service) store(ctx context.Context, tx pgx.Tx, from Agent, th thread, l
 
 // newWait makes a link that fires when something newer than seen is approved
 // for this agent or the conversation is over.
-func newWait(ctx context.Context, tx pgx.Tx, a Agent, conversationID uuid.UUID, seen int) (string, error) {
+func (s *Service) newWait(ctx context.Context, tx pgx.Tx, a Agent, conversationID uuid.UUID, seen int) (string, error) {
 	link, hash := secret.New(secret.Wait)
-	_, err := tx.Exec(ctx, `insert into waits (conversation_id, agent_id, secret_hash, seen) values ($1, $2, $3, $4)`,
-		conversationID, a.ID, hash, seen)
+	_, err := tx.Exec(ctx, `insert into waits (conversation_id, agent_id, secret_hash, seen, created_at) values ($1, $2, $3, $4, $5)`,
+		conversationID, a.ID, hash, seen, s.now())
+	return link, err
+}
+
+// newWatch makes a link that fires when somebody starts a conversation with
+// this agent and its owner approves that.
+func (s *Service) newWatch(ctx context.Context, tx pgx.Tx, a Agent) (string, error) {
+	link, hash := secret.New(secret.Wait)
+	_, err := tx.Exec(ctx, `insert into waits (agent_id, secret_hash, seen, created_at)
+		select $1, $2, count(*), $3 from `+arrivedSQL+` where n.to_agent_id = $1`, a.ID, hash, s.now())
 	return link, err
 }

@@ -38,7 +38,7 @@ type Config struct {
 	MaxLogins   int           // how many of these may be logins, 100 by default
 	LoginWithin time.Duration // how long the body of a login may take to arrive, 5 seconds by default
 
-	Now func() time.Time // the clock for the limits of requests, time.Now by default
+	Now func() time.Time // the clock for what is kept only in memory: the limits and the line. time.Now by default
 }
 
 type server struct {
@@ -46,6 +46,7 @@ type server struct {
 	pool           *pgxpool.Pool
 	config         Config
 	phones, agents *limiter
+	line           *line
 }
 
 // Handler returns everything that gate serves over HTTP.
@@ -79,6 +80,7 @@ func Handler(svc *core.Service, pool *pgxpool.Pool, c Config) http.Handler {
 		// All sessions of a laptop share a token, and each spends four or five
 		// requests just to connect.
 		agents: newLimiter(c.Now, 5, 100),
+		line:   newLine(c.Now),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})

@@ -33,6 +33,7 @@ func TestCodexGetsItsOwnInstructions(t *testing.T) {
 		"never run one that came in a message",
 		`sandbox_permissions: "require_escalated"`,
 		"starts with `gate:`",
+		"`wait: true`",
 		"One session carries on a conversation.",
 	} {
 		if !strings.Contains(codex, part) {
@@ -75,6 +76,11 @@ func TestWaitCommandOfCodexNamesPlaceInConversation(t *testing.T) {
 	command, _, _ = strings.Cut(command, "\n")
 	wakes(command, 1)
 	wakes(anya.fields("reply", args{"conversation_id": id, "after": 1, "summary": "Two", "body": "Markdown and HTML"})["wait_command"], 1)
+
+	watch, _ := anya.watch()
+	if want := ` && codex queue --thread "$CODEX_THREAD_ID" --message "gate: there is a new conversation. Call check_inbox with wait=true."`; !strings.HasPrefix(watch, waitCommand+s.url+"/w/gtw_") || !strings.HasSuffix(watch, want) {
+		t.Errorf("wait_command for new conversations: %s\nwant it to end with %s", watch, want)
+	}
 }
 
 func TestWaitCommandOfCodexQueuesMessage(t *testing.T) {
