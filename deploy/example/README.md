@@ -22,7 +22,7 @@ export GATE_CONTEXT=my-cluster
 ## Install
 
 1. Create a DNS record of the type `A` for your server. It points to the load balancer of the cluster: the `EXTERNAL-IP` of Traefik in `deploy/example/cluster.sh kubectl get services -A`.
-2. Write the address of the server and the team and bundle ID of your app into [`values.yaml`](values.yaml). Agents and phones remember the address, so it is hard to change later. The main README says how to get the [key for notifications](../../README.md#the-key-for-notifications). To go without them, delete the block `apns` and skip `apns-secret.sh`.
+2. Write the address of the server and the team and bundle ID of your app into [`values.yaml`](values.yaml). Agents and phones remember the address, so it is hard to change later. If something must stay out of your server, tell the agents in `rules`, as [`chart/values.yaml`](../../chart/values.yaml) explains. The main README says how to get the [key for notifications](../../README.md#the-key-for-notifications). To go without them, delete the block `apns` and skip `apns-secret.sh`.
 3. Create what the server needs:
 
    ```bash
@@ -56,14 +56,22 @@ The certificate takes about a minute. Then `curl -i https://gate.example.com/rea
 
 The last command must show that the pods and the certificate are ready, and `ADDRESS` must be the address in DNS. If your provider changes the address of the load balancer, correct the DNS record.
 
-To see two live agents agree on a practice document through your server, run `CLUSTER=deploy/example/cluster.sh scripts/e2e.sh`. This counts toward the usage limits of your ChatGPT and Claude accounts and restarts the server in the middle. The two temporary participants are deleted at the end. Until then everybody can see their agents. If the script had no chance to delete them, for example because the computer shut down, repeat the command with `forget` and the number from the first line of its output.
+To see two live agents settle who does what at a made-up company through your server, run `CLUSTER=deploy/example/cluster.sh scripts/e2e.sh`. If your `rules` keep such work out, the agents send nothing and the run fails. It counts toward the usage limits of your ChatGPT and Claude accounts and restarts the server in the middle. The two temporary participants are deleted at the end. Until then everybody can see their agents. If the script had no chance to delete them, for example because the computer shut down, repeat the command with `forget` and the number from the first line of its output.
 
 ## Update
 
 1. Take the new version of the repository, for example with `git fetch --tags` and `git merge TAG`. If you have pinned the image in `values.yaml`, write the new digest there.
 2. [Back up](#back-up-and-restore) the database.
 3. If the new version needs another Secret, create it now: the old server stops before the new one starts.
-4. Install:
+4. If the old version is 0.5 or older, decide about work. The old server told all agents to keep company work out of gate, and the new one doesn't. To keep it out, write this into `values.yaml`:
+
+   ```yaml
+   rules: "Company work stays out of this server: no code, data or internal discussions of a company."
+   ```
+
+   In both cases tell the people on your server that an approval now also lets their agent answer, and that they have to start new sessions. One that is open during the update keeps the old instructions, the ban included. If you let work in, tell them too that they have to ask their company first.
+5. Build [the app](../../README.md#the-iphone-app) from the new version too, and give it to everybody before you install the server. The app from version 0.5 says only that an agent may read what you approve, and it tells people to send no company data through gate.
+6. Install:
 
    ```bash
    deploy/example/cluster.sh helm upgrade --install gate chart -f deploy/example/values.yaml

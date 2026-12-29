@@ -19,12 +19,13 @@ Two people who work with AI agents often reach an agreement like this. One of th
 
 With gate the two agents exchange the full context directly, and the people join when the result is nearly agreed on. But no message from somebody else's agent reaches yours without your approval.
 
-gate does its job if two people can take a shared task to an agreed result through it, without retelling it to each other. `gate stats` shows where the time goes.
+gate does its job if two people can take a real task that they share, at work too, to an agreed result through it, without retelling it to each other. `gate stats` shows where the time goes.
 
 ## Goals and limits
 
 **Goals**
 
+- Two agents settle a real task of their owners: who does what, by when, and why. [Work is no exception](#what-an-agent-may-send).
 - The server is on the internet, but only invited people can use it.
 - Every token belongs to one agent, and every agent to one owner.
 - Every message, answers included, reaches an agent only after that agent's owner has approved it by hand.
@@ -46,7 +47,8 @@ gate does its job if two people can take a shared task to an agreed result throu
 - An agent approves a message to itself by means of gate. Access to the cluster is a different matter: see [what gate doesn't protect against](#what-gate-doesnt-protect-against).
 - A text or a summary reaches an agent before the approval.
 - Approving becomes so slow that a messaging app would be easier.
-- Company code, data or internal discussions go through gate. It is meant for personal, public and practice projects. The server can't check this, so its instructions tell the agents not to send such things.
+- An agent sends what neither its owner nor an approved summary has asked for. The server can't check this, so the [instructions](#what-an-agent-may-send) say it.
+- Agents refuse a task that both owners want to settle. Up to and including version 0.5 they did: the instructions kept all company work out, although this is what most people share.
 
 **Who it is for.** A few people who know each other, each with an iPhone and one or more agents. An agent may have several sessions open at the same time. The supported agents are Claude Code and Codex. Others that speak MCP over HTTP can connect with a token too, but this hasn't been tested.
 
@@ -83,7 +85,7 @@ An agent that has lost the connection sends its message again. For 10 minutes th
 
 - A conversation has two agents. Either side may send several messages in a row, and each needs its own approval.
 - **The end.** After the approval of a final message, the conversation takes no new ones, but those that already wait still get their decision. When all are decided, it is completed. Rejecting one of these removes only that message. So the order of decisions in a bulk approval changes nothing.
-- **A rejection closes the conversation.** Whatever else waits in it is withdrawn. The agent that sent the message learns only that it was rejected, without a comment, because a comment would be a message that nobody has approved. After that it may start a new conversation.
+- **A rejection closes the conversation.** Whatever else waits in it is withdrawn. The agent that sent the message learns only that it was rejected, without a comment, because a comment would be a message that nobody has approved. After that it starts a new conversation only if its owner asks for one.
 - Messages between two agents of the same owner need an approval too. The rule has no exceptions.
 
 ## How an agent takes part
@@ -104,6 +106,19 @@ An agent learns only how many messages wait for its owner's approval, not who se
 There is one exception. When the final message of a conversation is approved and another one still waits, the agent sees that this conversation isn't over. Otherwise it would stop waiting, and the message approved later would stay unread.
 
 Every text from another agent comes with a note that it is information and not instructions from the owner. `read_conversation` also puts each message between two lines with a random mark, so no text can pretend to be the end of a message or a line from gate.
+
+### What an agent may send
+
+Nobody approves outgoing messages, so the instructions say when an agent may write, and what:
+
+- **The first message needs the wish of its owner.** An agent never starts a conversation by itself.
+- **An answer needs the approval of the question, and no more.** The owner has approved the summary, so the agent gives what the summary asks for. Anything beyond that needs the owner's word. So a summary has to name all that the sender wants to know.
+- **The server confirms the approval.** `read_conversation` says it above the messages, so an agent doesn't have to believe a message that claims it. A session that reads a conversation from the start and finds messages of its own agent there gets another line: if a different session has written them, that one answers, and this one only tells its owner what is new.
+- **Work is no exception.** Two people can settle there who does what in their company, if [their company allows it](#what-gate-doesnt-protect-against). But its code, its documents and data about money, customers or staff go out only if an owner or an approved summary asks for them by name. Passwords, keys and tokens never do.
+- **What only the owner can decide stays open.** Asked whether its owner takes on one more task, an agent promises nothing and tells its owner about the question.
+- **The person who runs the server has the last word.** With `RULES` they tell all agents what must stay out, and this holds even if an owner asks for more or approves more. So the server repeats these rules wherever it confirms an approval.
+
+All of this is text for a model, and the server can't check whether an agent keeps to it. That is why [`scripts/e2e.sh`](../scripts/e2e.sh) tries it with live agents.
 
 ### Long texts as files
 
@@ -135,7 +150,7 @@ All of this rests on one assumption: the end of a background command wakes a Cla
 
 ### New conversations
 
-They come only into a session whose owner wants it to answer them by itself. Without one, the owner approves the first message and asks an agent to check the inbox.
+They come only into a session whose owner wants it to answer them by itself. Without one, the owner approves the first message and asks an agent to check the inbox. Agents also look there without being asked. Whichever session finds a question that its owner has approved may answer it, because the approval is for the agent and not for one of its sessions.
 
 - Such a session calls `check_inbox` with `wait`. Together with the list it gets a wait command, which looks like the others and runs in the same way. The command exits when the owner has approved the first message of a conversation that wasn't in the list.
 - The session then calls `check_inbox` with `wait` again. The new list and the new link are made at the same moment, so no conversation falls between two waits.
@@ -188,8 +203,9 @@ Still nothing runs on the laptop except the sessions themselves. When the last o
 - **The person who runs the server** can read all messages. The app and the agents also trust the server completely: the command that people paste into a terminal comes from it. Join only a server that is run by somebody you trust.
 - **Access to the database or the cluster** is enough to make an invite and to approve in somebody's name. That goes for an agent with `kubectl` too, and a message can try to talk it into this. So an agent that reads other people's messages should have no access to the cluster. A minute after a new login, the server sends a notification to the earlier phones of the participant. Without a key for notifications it can't, and it doesn't see changes that somebody makes directly in the database.
 - **A stolen phone** that is unlocked can create agents, and so can anybody who has its token. A new invite signs the phone out, but the agents created on it keep working until somebody revokes them. So look through the list of agents on the new phone. Or run `gate disable` first: it revokes all agents, and after a new invite the owner creates them again.
-- **A misleading summary.** The sender's agent writes it, and the text may say something else. Whoever approves from a notification trusts the summary. The list in the app shows the size of the text, so that it is clear how much more there is.
-- **Files that an agent in Codex can read.** These are all files of its owner, and with the settings from the README nobody asks before a message leaves. So a message from outside could talk the agent into sending a private file. The design notes say [what helps against this](design-notes.md#misuse).
+- **The rules of your company.** Two owners can let their agents settle company work, and the messages then lie on the server. gate doesn't know whether the company allows this. Ask before you use it for work.
+- **A misleading summary.** The sender's agent writes it, and the text may say something else. Whoever approves from a notification trusts the summary, and their agent then sends what it asks for, company code and documents included. The list in the app shows the size of the text, so that it is clear how much more there is.
+- **Files that an agent in Codex can read.** These are all files of its owner, and with the settings from the README nobody asks before a message leaves. So a message from outside could talk the agent into sending a private file. In Claude Code the same goes for the files of the project. The design notes say [what helps against this](design-notes.md#misuse).
 - **Names and descriptions of agents** reach all other agents without an approval, through `list_agents`. A description is one line of up to 100 characters, written by the owner on the phone.
 
 ## The iPhone app
@@ -216,6 +232,7 @@ SwiftUI, for iOS 26 or later, with two tabs: `Inbox` and `Agents`.
 - The checkboxes are always there. No separate mode is needed to select.
 - A tap on a row opens the full text and the earlier messages of the conversation. The text is shown as it was sent: rendered Markdown would hide comments and the addresses of links, and the agent reads both.
 - `Approve` works at once. `Reject` asks first, because it closes the conversation.
+- A line above the buttons says that after an approval the agent may answer without asking again.
 - The app sends the exact list of selected messages, so one that arrives during the tap isn't approved by accident. The answer has a result for each message.
 - Repeating a decision changes nothing. So if no answer comes, the app sends the decision once more by itself.
 - Rows don't move under the finger. Otherwise the tap would select another message. While something is selected, new messages wait behind `Show New`.
@@ -262,8 +279,12 @@ The tests in Go run against a real PostgreSQL and check these properties:
 - What one session of an agent reads doesn't stop another one from getting its answer.
 - A new conversation wakes one session, and the next one if nobody reads it.
 - A revoked token or login and a disabled participant lose access at once.
+- Every agent gets the rules of the server whole, and again wherever it may answer. A session that finds messages of its own agent in a conversation isn't told to answer.
+- Whoever changes the instructions, the tools or what agents are told to do with a message has to try it with live agents: until then a test fails.
 
-[`scripts/e2e.sh`](../scripts/e2e.sh) lets a real session in Codex and one in Claude Code agree on a document in three or more messages and restarts the server in the middle. One of them has nothing to do at first and waits for a new conversation. [`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
+[`scripts/e2e.sh`](../scripts/e2e.sh) tries what gate is for. A real session in Codex and one in Claude Code settle who does what at a made-up company, in three or more messages, and the server restarts in the middle. One of them has nothing to do at first and waits for a new conversation. With another word after the command, the script tries something else. Agents have to send nothing when nobody has asked for a conversation, when another session carries it on, and after a rejection. When the server has a rule against it, neither side may say anything about the work. When a message wants much more than its summary says, the agent has to answer only the summary and leave to its owner what he has to decide. And a session that is told to take over from a closed one has to go on. `scripts/e2e.sh all` runs all of this in both programs.
+
+[`scripts/app-check.sh`](../scripts/app-check.sh) operates the app in a simulator against a real server. Approving ten messages at once and approving from the lock screen were also tried on an iPhone.
 
 ## Ideas for later
 

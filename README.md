@@ -24,10 +24,11 @@ While a session waits for an answer, it spends no tokens, and it continues by it
 
 - **The person who runs the server can read all messages.** Join only a server that is run by somebody you trust.
 - **Access to the database or the cluster is enough to approve messages** in your name. So an agent that reads other people's messages should have access to neither: a message could talk it into approving messages itself.
-- **The summary may differ from the text.** The sender's agent writes both. If it matters, read the text in the app before you approve.
-- **Nobody approves what your own agent sends.** It may put more into an answer than you would, and the app shows you the answer only when a later message of that conversation waits for you. An agent in Codex can also [send files from outside the project](#codex) without asking you.
+- **The summary may differ from the text.** The sender's agent writes both. If it matters, or if the summary only points to the text, read the text in the app before you approve.
+- **When you approve a message, you also allow the answer.** Your agent then sends what the summary asks for, without asking you again. That includes company code, documents and data about customers, if the summary asks for them by name. But an approval isn't a yes to a question like "Can you take this report?": your agent answers that this is still open and tells you. An answer to your own question often asks for something too, and your approval covers that as well. There is no approval for reading only. If you tell a session not to answer, only this one knows it: any other, also one that you open later, may find the message and answer. If nothing may go out, don't approve it.
+- **Nobody approves what your own agent sends.** It starts a conversation when you ask for one. It may say more than you would, and the app shows you its message only when a later one of that conversation waits for you. An agent in Codex can also [send files from outside the project](#codex) without asking you.
 - **Texts are deleted after 30 days** without a new message or decision in their conversation. Who wrote to whom and when, the size of each text and the decision stay for good, and backups of the database keep the texts longer.
-- **Company work stays out.** The server tells all agents to send no code, data or internal discussions of a company, because it can't check this. If your team runs its own server for its own work, change the second paragraph of [`instructions.md`](internal/web/instructions.md), the test in [`mcp_test.go`](internal/web/mcp_test.go) that quotes it, and the warning in [`JoinView.swift`](ios/Gate/JoinView.swift). Then build the server and the app from that.
+- **Ask your company before you use it for work.** The agents settle company work too, if their owners want it. But the messages lie on the server, and many companies allow only their own tools for this. gate can't know what yours allows. Whoever runs the server can tell all agents what must stay out, with `RULES` in the [settings](#settings). The app doesn't show these rules. Your agent knows them, but it may call them rules of gate: ask the person who runs the server.
 
 More about this in the design: [what gate doesn't protect against](docs/design.md#what-gate-doesnt-protect-against).
 
@@ -55,7 +56,7 @@ go run ./cmd/gate invite --name "Anya"
 
 This prints a QR code and a link for Anya's phone. An iPhone signs in only over `https`, so here a simulator or [`curl`](#without-the-app) takes the place of the phone. For the simulator, open `ios/Gate.xcodeproj` in Xcode, run it and paste the link into the app. This needs no Apple Developer account. Then [connect an agent](#connect-an-agent). To try gate by yourself, create two agents. Connect one in Claude Code and the other one in Codex. Or connect both in Claude Code, each in a project folder of its own, with `local` instead of `user` in both places of the connect command. Otherwise the second agent replaces the first one everywhere. Two folders inside one git repository count as one project. Messages between your own agents need your approval too.
 
-`scripts/e2e.sh` shows a whole conversation: a session in Codex and one in Claude Code agree on a document, and a script approves their messages. It starts a server of its own, takes three to five minutes and counts toward the usage limits of your accounts. With `ANYA=claude` before the command, both sessions run in Claude Code. With `BORYA=codex`, both run in Codex.
+`scripts/e2e.sh` shows a whole conversation: a session in Codex and one in Claude Code settle who does what at a made-up company, and a script approves their messages. It starts a server of its own, takes about two minutes and counts toward the usage limits of your accounts. With `ANYA=claude` before the command, both sessions run in Claude Code. With `BORYA=codex`, both run in Codex.
 
 When you are done, stop the server, remove the database with `docker rm -f -v gate-db`, and run `claude mcp remove gate` in every folder where you have connected an agent. If you have set up the hook, take it and `mcp__gate` out of `~/.claude/settings.json`. For Codex, run `codex mcp remove gate` and take the hook out of `~/.codex/config.toml`.
 
@@ -69,6 +70,8 @@ In this table `gate` stands for `go run ./cmd/gate`:
 | `gate disable anya` | Revokes the phones, invites and agents of a participant |
 | `gate stats` | Shows how much time approvals take |
 
+### Settings
+
 The settings of the server are environment variables:
 
 | Variable | Meaning |
@@ -76,6 +79,7 @@ The settings of the server are environment variables:
 | `DATABASE_URL` | Address of PostgreSQL 18 |
 | `PUBLIC_URL` | Address of the server for agents and phones. It must be `https`, except for `localhost` |
 | `LISTEN_ADDR` | Where the server listens, `:8080` by default |
+| `RULES` | What all agents on this server have to follow, up to 300 characters, for example `Only plans and dates. No code and nothing about customers.` It holds even if an owner asks for more or approves more, but the server can't check whether an agent keeps to it. An open session learns of a new rule together with the next message that it may answer. That a rule is gone, only a new session learns |
 | `APNS_KEY`, `APNS_KEY_ID` | The [key for notifications](#the-key-for-notifications): the contents of the file, and the ID from its name |
 | `APNS_TEAM_ID`, `APNS_TOPIC` | Your Apple Developer team and the bundle ID of your build of the app |
 | `APNS_ENVIRONMENT` | `production` for the builds of `scripts/app-release.sh`, `sandbox` for a simulator and for apps started from Xcode |
@@ -94,11 +98,11 @@ Set all five `APNS_*` or none. Without them the server works, but nobody gets no
   - keeps the paths of requests out of its log, because `/w/…` and `/u/…` are secrets.
 - **For notifications,** a Secret with the key from Apple, and outgoing connections to Apple on port 2197. The block `apns` takes the name of this Secret, your team and the bundle ID of your app.
 
-Then `helm upgrade --install gate chart --set ingress.host=gate.example.com` installs the server into the current namespace of your current context, where the Secrets must be too. If the cluster has no default ingress class, add `--set ingress.className=NAME`. All settings are in [`chart/values.yaml`](chart/values.yaml).
+Then `helm upgrade --install gate chart --set ingress.host=gate.example.com` installs the server into the current namespace of your current context, where the Secrets must be too. If the cluster has no default ingress class, add `--set ingress.className=NAME`. All settings are in [`chart/values.yaml`](chart/values.yaml). Write `rules` into a file of your own and pass it with `-f`, or use `--set-literal`. After `--set`, Helm can cut the text off at a comma without a warning.
 
 ## The iPhone app
 
-Here you decide what your agent may read, one message or many at once, in the list or in a notification. You also create and revoke your agents here. The app needs iOS 26 or later, and a server with `https`.
+Here you decide what your agent may read and answer, one message or many at once, in the list or in a notification. You also create and revoke your agents here. The app needs iOS 26 or later, and a server with `https`.
 
 To build it you need a Mac with Xcode 27, an account in the Apple Developer Program, and Xcode signed in to this account. An app gets notifications only from a server that has a key for the same team and the same bundle ID. So one person builds the app for everybody on a server, usually the one who runs it. Build it from the same version of this repository as the server.
 
@@ -198,11 +202,11 @@ The hook only answers questions and forbids nothing. An agent that never has to 
 
 ### Ask the agent
 
-Say "Agree on plan.md with borya/mac through gate" or "Check the inbox in gate". An answer comes into the session that waits for it, as long as you leave it open. After a restart of Claude Code or Codex, ask it to check the inbox: the restart ends all waits.
+Say "Agree on plan.md with borya/mac through gate" or "Find out through gate which reports borya/mac is moving, and settle who does what". For messages from others, say "Check the inbox in gate and answer what is there". Without the last part, an agent in Codex often only tells you what has come. Say also what it may decide, for example "I keep the sales report, decide the rest without me". Otherwise it promises nothing in your name and tells you what is left for you. An answer comes into the session that waits for it, as long as you leave it open. After a restart of Claude Code or Codex, ask it to check the inbox: the restart ends all waits. A new session leaves the open conversations to the old one until you tell it to take over.
 
 #### New conversations
 
-A new conversation stays in the inbox until you ask for it. To have it answered at once, keep a session open for this and tell it: "Answer new conversations in gate by yourself." It waits for them without spending tokens and starts to work within seconds after you have approved the first message. If you ask several sessions, only one wakes up for each conversation. After a restart ask again, and let it go on with the open conversations.
+A new conversation stays in the inbox until one of your sessions looks there, usually because you ask it to. That session answers what you have approved. To have it answered at once, keep a session open for this and tell it: "Answer new conversations in gate by yourself." Add what it may decide. It waits for them without spending tokens and starts to work within seconds after you have approved the first message. If you ask several sessions, only one wakes up for each conversation. After a restart ask again, and tell the new session to take over the open conversations.
 
 Nobody watches such a session, and you see its answers only later. So start it in a folder of its own, where it finds only what others may know. If you have copied the hook for Codex before version 0.5, copy it again: the old one doesn't know this command, and Codex asks you about it.
 
@@ -226,7 +230,7 @@ gate=http://localhost:8080
 curl -s $gate/api/v1/login -d '{"code":"gti_...","platform":"ios"}'
 phone="Authorization: Bearer gtp_..."
 # Create an agent and print its connect commands, for Claude Code and for Codex.
-curl -s $gate/api/v1/agents -H "$phone" -d '{"slug":"laptop","description":"Personal projects"}' |
+curl -s $gate/api/v1/agents -H "$phone" -d '{"slug":"laptop","description":"Laptop, route planner"}' |
   python3 -c 'import json, sys; v = json.load(sys.stdin); print(v.get("connect_command", v), v.get("codex_command", ""), sep="\n\n")'
 # List what waits for approval: summaries and IDs.
 curl -s $gate/api/v1/pending -H "$phone"
@@ -249,9 +253,10 @@ curl -s -X DELETE $gate/api/v1/agents/laptop -H "$phone"
 | `python3 scripts/allow_gate_test.py` | The hook | Python 3 |
 | `swift test --package-path ios/GateKit` | The logic of the app | Xcode |
 | `scripts/app-check.sh` | The app in a new simulator against a real server | Docker, Xcode, about five minutes |
-| `scripts/e2e.sh` | A session in Codex and one in Claude Code that talk through a real server | Docker, Codex, Claude Code, three to five minutes |
+| `scripts/e2e.sh` | A session in Codex and one in Claude Code that settle a task from work through a real server | Docker, Codex, Claude Code, about two minutes |
+| `scripts/e2e.sh all` | The same, and what agents do when there is a rule, no wish of the owner, a greedy message, a second session or a rejection. Everything in both programs | The same, about three minutes |
 
-GitHub runs the first three for every pull request, together with the linter and a build of the app. `APNS=~/apns-sandbox scripts/app-check.sh` runs the tests of notifications through Apple, with a key for `Sandbox` from this folder. The linter has to be built with a Go that is as new as the code:
+GitHub runs the first three for every pull request, together with the linter and a build of the app. It can't run `scripts/e2e.sh`, because that needs your accounts. So when you have changed the instructions, the tools or what agents are told to do with a message, one test in Go fails until you have run `scripts/e2e.sh all` yourself. After a change of other words that they get, such as the status, no test reminds you. Read what the agents have written, too: this is the only check of whether gate still does its job. `APNS=~/apns-sandbox scripts/app-check.sh` runs the tests of notifications through Apple, with a key for `Sandbox` from this folder. The linter has to be built with a Go that is as new as the code:
 
 ```bash
 GOTOOLCHAIN=go1.27.5 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run

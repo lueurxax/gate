@@ -66,7 +66,7 @@ Then a person connected Codex to an installed server, this time with the setting
 - **What an agent can read, it can send.** The default sandbox limits only writing and the network. `cat` and `cp` took a file from outside the project without asking, and the hook then allowed the upload of the copy.
 - **The README asks for version 0.166.** Judging by their code, older versions give the hook the folder of the chat and not the one of the command. `thread_unload_delay_secs` came with 0.154. Before that, a chat was always unloaded after half an hour.
 - **The server recognizes Codex by its `User-Agent`,** `codex-mcp-client/…`, and gives it its own words about waiting and its own wait command. Other clients get what they got before.
-- **The first lines of the instructions have to be clear by themselves.** The model sees about 250 characters of them in its prompt. The full text comes with the description of every tool.
+- **The first lines of the instructions have to be clear by themselves.** The model sees about 250 characters of them in its prompt. The full text comes with the description of every tool: 9000 characters arrived whole.
 - **The model sees about 40 KB of one result.** The limits in the settings don't change that, but it can print the rest in parts.
 - **[`codex-session.py`](../../scripts/codex-session.py) sets `required = true`.** Without it a session starts even if gate doesn't answer. In one run the server was down, and the model spent a minute looking for gate on the disk.
 
