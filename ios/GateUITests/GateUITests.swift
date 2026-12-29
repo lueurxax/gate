@@ -147,6 +147,13 @@ import XCTest
         see(token.containing(NSPredicate(format: "label CONTAINS %@", server + "/mcp")).firstMatch)
         app.swipeDown(velocity: .fast) // doesn't close the window
         look("token")
+        tap(app.buttons["Copy Command"])
+        see(app.buttons["Copied"])
+        tap(app.buttons["Codex"])
+        see(text("codex mcp add gate --url \(server)/mcp"))
+        XCTAssertFalse(text("claude mcp").exists)
+        see(app.buttons["Copy Command"]) // the copy has the other command
+        look("codex")
         tap(app.buttons["Done"])
         see(app.staticTexts["mac-mini"])
         XCTAssertFalse(token.firstMatch.exists)

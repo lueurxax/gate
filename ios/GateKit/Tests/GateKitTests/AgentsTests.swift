@@ -13,7 +13,9 @@ import Testing
         return #"{"agents":[\#(agents.joined(separator: ","))]}"#
     }
 
-    private let created = #"{"token":"gta_secret","connect_command":"claude mcp add … gta_secret"}"#
+    private let created = #"""
+        {"token":"gta_secret","connect_command":"claude mcp add … gta_secret","codex_command":"codex mcp add … gta_secret"}
+        """#
 
     @Test func listIsRead() async throws {
         server.reply(200, #"""
@@ -37,6 +39,7 @@ import Testing
         #expect(server.requests.first?.json == ["slug": "laptop", "description": "Laptop"])
         #expect(agents.created?.token == "gta_secret")
         #expect(agents.created?.connectCommand == "claude mcp add … gta_secret")
+        #expect(agents.created?.codexCommand == "codex mcp add … gta_secret")
         #expect(agents.list.map(\.slug) == ["laptop"] && agents.problem == nil)
 
         agents.created = nil // the person has closed the window
@@ -44,6 +47,14 @@ import Testing
         dump(agents, to: &rest)
         dump(store, to: &rest)
         #expect(rest.contains("laptop") && !rest.contains("gta_"))
+    }
+
+    @Test func olderServerDoesNotKnowCodex() async {
+        server.reply(201, #"{"token":"gta_secret","connect_command":"claude mcp add … gta_secret"}"#)
+        server.reply(200, list("laptop"))
+        await agents.create(slug: "laptop", description: "")
+        #expect(agents.created?.connectCommand == "claude mcp add … gta_secret" && agents.problem == nil)
+        #expect(agents.created != nil && agents.created?.codexCommand == nil)
     }
 
     @Test(arguments: [

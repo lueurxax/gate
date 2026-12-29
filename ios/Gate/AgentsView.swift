@@ -63,7 +63,7 @@ struct AgentsView: View {
             ContentUnavailableView {
                 Label("No Agents Yet", systemImage: "laptopcomputer")
             } description: {
-                Text("Create an agent, and the app will show a command that connects Claude Code to it.")
+                Text("Create an agent, and the app will show a command that connects Claude Code or Codex to it.")
             } actions: {
                 Button("Create Agent") { (agents.problem, isAdding) = (nil, true) }
             }
@@ -145,17 +145,29 @@ private struct TokenView: View {
     let agent: NewAgent
     @Environment(\.dismiss) private var dismiss
     @State private var copied: String?
+    @State private var program = Program.claudeCode
+
+    private enum Program: String, CaseIterable { case claudeCode = "Claude Code", codex = "Codex" }
 
     var body: some View {
         Form {
             Section {
-                secret(agent.connectCommand)
-                copy(agent.connectCommand, "Copy Command")
-                ShareLink("Share", item: agent.connectCommand)
+                if agent.codexCommand != nil {
+                    Picker("Program", selection: $program) {
+                        ForEach(Program.allCases, id: \.self) { Text(verbatim: $0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                secret(command)
+                copy(command, "Copy Command")
+                ShareLink("Share", item: command)
             } header: {
-                Text("Command for Claude Code")
+                Text("Command for \(program.rawValue)")
             } footer: {
-                Text("Run it on the computer where your agent works. You can also paste it on a Mac near this phone. The copy is erased after 10 minutes.")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Run it on the computer where your agent works. You can also paste it on a Mac near this phone. The copy is erased after 10 minutes.")
+                    if program == .codex { Text("Then open a new chat in Codex. Chats that are already open don't see gate.") }
+                }
             }
             Section("Token for other programs") {
                 secret(agent.token)
@@ -174,6 +186,8 @@ private struct TokenView: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
     }
+
+    private var command: String { program == .codex ? agent.codexCommand ?? agent.connectCommand : agent.connectCommand }
 
     private func secret(_ text: String) -> some View {
         Text(verbatim: text).font(.footnote.monospaced()).textSelection(.enabled)

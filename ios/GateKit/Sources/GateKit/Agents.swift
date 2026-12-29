@@ -8,7 +8,10 @@ public struct AgentStatus: Decodable, Identifiable, Sendable {
 }
 
 /// What the server tells about a new agent only once.
-public struct NewAgent: Decodable, Sendable { public let token, connectCommand: String }
+public struct NewAgent: Decodable, Sendable {
+    public let token, connectCommand: String
+    public let codexCommand: String? // an older server doesn't send it
+}
 
 extension Client {
     public func agents() async throws(GateError) -> [AgentStatus] {
