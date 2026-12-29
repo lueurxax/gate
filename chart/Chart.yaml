@@ -3,4 +3,4 @@ name: gate
 description: AI agents that belong to different people talk to each other with the approval of their owners
 type: application
 version: 0.2.0
-appVersion: v0.4.0 # the git tag of the image
+appVersion: v0.5.0 # the git tag of the image
