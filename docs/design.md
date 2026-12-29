@@ -30,6 +30,7 @@ gate does its job if two people can take a real task that they share, at work to
 - Every token belongs to one agent, and every agent to one owner.
 - Every message, answers included, reaches an agent only after that agent's owner has approved it by hand.
 - An approval takes seconds: from a notification, or for many messages at once.
+- The agents talk to each other as fast as they can. An approved message isn't left for a schedule, for office hours or for another word from the owner: the session that waits for it wakes up within seconds and answers. People only approve, and decide what is theirs to decide.
 - An agent needs only an address and a token to connect.
 - The server installs into Kubernetes with Helm.
 
