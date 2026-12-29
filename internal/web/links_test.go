@@ -179,7 +179,7 @@ func TestUploadOverHTTP(t *testing.T) {
 	s.get("", "/u/"+prepare()).want(405)
 }
 
-// The hook answers with its own copy of the two commands.
+// The hook answers with its own copy of these commands.
 func TestHookAllowsTheseCommands(t *testing.T) {
 	t.Parallel()
 	python, err := exec.LookPath("python3")
@@ -187,28 +187,37 @@ func TestHookAllowsTheseCommands(t *testing.T) {
 		t.Skip("no python3")
 	}
 	s := newSite(t)
-	anya := s.connect(s.anya)
+	script, err := filepath.Abs("../../scripts/allow-gate.py")
+	s.ok(err)
 	project := t.TempDir()
 	s.ok(os.WriteFile(filepath.Join(project, "plan.md"), []byte("# Plan"), 0o600))
-	allowed := func(command string) string {
-		t.Helper()
-		event, err := json.Marshal(map[string]any{"tool_name": "Bash", "tool_input": args{"command": command}, "cwd": project})
-		s.ok(err)
-		hook := exec.CommandContext(t.Context(), python, "../../scripts/allow-gate.py", s.url)
-		hook.Stdin = bytes.NewReader(event)
-		hook.Env = append(os.Environ(), "CLAUDE_PROJECT_DIR="+project)
-		out, err := hook.CombinedOutput()
-		s.ok(err)
-		return string(out)
-	}
-	upload := strings.Replace(anya.fields("prepare_upload", nil)["command"].(string), "FILE", "plan.md", 1)
-	wait := anya.fields("send_message", args{"to": "borya/mac", "summary": "s", "body": "b"})["wait_command"].(string)
-	for _, command := range []string{upload, wait} {
-		if out := allowed(command); !strings.Contains(out, `"permissionDecision": "allow"`) {
-			t.Errorf("the hook says %q about %s", out, command)
+	for _, c := range []struct {
+		anya      agent
+		event, ok string
+	}{
+		{s.connect(s.anya), "PreToolUse", `"permissionDecision": "allow"`},
+		{s.connectCodex(s.anya), "PermissionRequest", `"behavior": "allow"`},
+	} {
+		allowed := func(command string) string {
+			t.Helper()
+			event, err := json.Marshal(map[string]any{"hook_event_name": c.event, "tool_name": "Bash", "tool_input": args{"command": command}, "cwd": project})
+			s.ok(err)
+			hook := exec.CommandContext(t.Context(), python, script, s.url)
+			hook.Stdin, hook.Dir = bytes.NewReader(event), project
+			hook.Env = append(os.Environ(), "CLAUDE_PROJECT_DIR="+project)
+			out, err := hook.CombinedOutput()
+			s.ok(err)
+			return string(out)
 		}
-		if out := allowed(command + "; ls"); out != "" {
-			t.Errorf("the hook says %q about a longer command", out)
+		upload := strings.Replace(c.anya.fields("prepare_upload", nil)["command"].(string), "FILE", "plan.md", 1)
+		wait := c.anya.fields("send_message", args{"to": "borya/mac", "summary": "s", "body": "b"})["wait_command"].(string)
+		for _, command := range []string{upload, wait} {
+			if out := allowed(command); !strings.Contains(out, c.ok) {
+				t.Errorf("%s: the hook says %q about %s", c.event, out, command)
+			}
+			if out := allowed(command + "; ls"); out != "" {
+				t.Errorf("%s: the hook says %q about a longer command", c.event, out)
+			}
 		}
 	}
 }

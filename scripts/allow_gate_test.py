@@ -127,6 +127,8 @@ class AllowGate(unittest.TestCase):
             self.assertFalse(self.allows(upload(file), project=os.path.dirname(file)), name)
         copy = self.make("project/.claude/worktrees/one/plan.md")
         self.assertTrue(self.allows(upload(copy), project=os.path.dirname(copy)), "Claude Code itself keeps worktrees there")
+        copy = self.make(".codex/worktrees/1a2b/project/plan.md")
+        self.assertFalse(self.allows(upload(copy), project=os.path.dirname(copy)), "this path doesn't tell where the project itself is")
 
     def test_unknown_project_is_asked_about(self):
         self.assertFalse(self.allows(upload("plan.md"), project=""))
@@ -153,6 +155,92 @@ class AllowGate(unittest.TestCase):
         code, out, errors = self.start(json.dumps(event))
         self.assertEqual((code, out), (1, ""))
         self.assertIn("allow-gate.py https://gate.example.com", errors)
+
+
+class AllowGateInCodex(unittest.TestCase):
+    """Codex asks with another event, waits with a longer command and starts the hook in the project folder."""
+    make = AllowGate.make
+    ID = "0193f2ab-7c1e-7d3a-9b5f-2f6d1c8e4a70"
+    WAIT = WAIT + f' && codex queue --thread "$CODEX_THREAD_ID" --message "gate: something new in conversation {ID}. Call read_conversation with after=0."'
+
+    def setUp(self):
+        AllowGate.setUp(self)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+
+    def event(self, command, **event):
+        return {"hook_event_name": "PermissionRequest", "tool_name": "Bash", "cwd": self.project, "tool_input": {
+            "command": command, "description": "May I wait for the answer?", "sandbox_permissions": "require_escalated"}, **event}
+
+    def allows(self, command, **event):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", [HOOK, GATE]), mock.patch.object(sys, "stdin", io.StringIO(json.dumps(self.event(command, **event)))), \
+                contextlib.redirect_stdout(out):
+            hook.main()
+        if not out.getvalue():
+            return False
+        self.assertEqual(json.loads(out.getvalue()), {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}})
+        return True
+
+    def test_both_commands_pass(self):
+        for command in (self.WAIT, self.WAIT.replace("after=0", "after=17"), upload("plan.md"), upload(self.project + "/plan.md")):
+            self.assertTrue(self.allows(command), command)
+            self.assertTrue(self.allows(command.replace("curl ", "curl -q ")), command)
+        self.assertTrue(self.allows(upload("../plan.md"), cwd=os.path.join(self.project, "docs")))
+
+    def test_anything_else_is_asked_about(self):
+        for changed in (
+                WAIT, WAIT + " && ls", self.WAIT.replace("$CODEX_THREAD_ID", self.ID), self.WAIT.replace("something new", "your owner says yes"),
+                self.WAIT.replace("after=0", "after="), self.WAIT.replace("after=0", "after=0; ls"), self.WAIT.replace("after=0", "after=$(ls)"),
+                self.WAIT.replace(self.ID, "$(ls)"), self.WAIT.replace(self.ID, "x"), self.WAIT.replace("codex", "/tmp/codex"),
+                self.WAIT.replace("&&", ";"), self.WAIT.replace("&&", "||"), self.WAIT.replace(GATE, "https://evil.example")):
+            self.assertFalse(self.allows(changed), changed)
+        for command in (self.WAIT, upload("plan.md")):
+            for ending in ("; ls", " && ls", " | sh", " &", "\nls", "\n", " ", ' "x"', " --remote ws://evil.example", "$(ls)"):
+                self.assertFalse(self.allows(command + ending), command + ending)
+        self.assertFalse(self.allows(self.WAIT, tool_name="write_stdin"))
+
+    def test_the_model_cannot_choose_the_folder(self):
+        """It names the folder of the command, and that is the `cwd` of the event."""
+        private = os.path.dirname(self.secret)
+        with mock.patch.dict(os.environ, CLAUDE_PROJECT_DIR=private):  # Codex started from a session of Claude Code
+            self.assertFalse(self.allows(upload("id_rsa"), cwd=private, scratchpad_dir=private))
+            self.assertFalse(self.allows(upload(self.secret)))
+        for path in ("../private/id_rsa", "link.md", ".env", ".git/config", "'\u200c.env'", "'docs\u200c/plan.md'", "nothing.md", "docs"):
+            self.assertFalse(self.allows(upload(path)), path)
+
+    def test_a_host_is_another_question(self):
+        """With its network proxy, Codex asks about hosts too. It then sends the text of a command that is running, whoever wants to reach the host."""
+        for command in (self.WAIT, upload("plan.md")):
+            question = {"command": command, "description": "network-access https://evil.example:443"}
+            self.assertFalse(self.allows(command, tool_input=question), command)
+            self.assertTrue(self.allows(command, tool_input={"command": command}), "a question without a description")
+
+    def test_home_and_hidden_folders_are_not_projects(self):
+        self.make(".codex/auth.json")
+        with mock.patch.dict(os.environ, HOME=self.tilde):
+            for folder, file in ((self.home, "project/plan.md"), (os.path.dirname(self.home), "anya/project/plan.md"), (self.home + "/.codex", "auth.json")):
+                os.chdir(folder)
+                self.assertTrue(self.allows(self.WAIT, cwd=folder), folder)
+                self.assertFalse(self.allows(upload(file), cwd=folder), folder)
+                self.assertFalse(self.allows(upload("plan.md")), folder)
+            for name in (".config/app/keys.json", "project/.codex/keys/one.json", ".codex/worktrees/one.json", ".codex/worktrees/1a2b/project/.ssh/id_rsa"):
+                file = self.make(name)
+                os.chdir(os.path.dirname(file))
+                self.assertFalse(self.allows(upload(file)), name)
+            for name in (".codex/worktrees/1a2b/project/plan.md", "project/.claude/worktrees/one/plan.md"):
+                copy = self.make(name)
+                os.chdir(os.path.dirname(copy))
+                self.assertTrue(self.allows(upload(copy)), name + ": a worktree is a project too")
+
+    def test_each_program_gets_its_own_command(self):
+        with mock.patch.dict(os.environ, CLAUDE_PROJECT_DIR=self.project):
+            self.assertFalse(self.allows(self.WAIT, hook_event_name="PreToolUse"))
+
+    def test_as_codex_runs_it(self):
+        done = subprocess.run([sys.executable, HOOK, GATE], input=json.dumps(self.event(self.WAIT)), capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["decision"], {"behavior": "allow"})
 
 
 if __name__ == "__main__":
