@@ -208,7 +208,7 @@ Say "Agree on plan.md with borya/mac through gate" or "Find out through gate whi
 
 A new conversation stays in the inbox until one of your sessions looks there, usually because you ask it to. That session answers what you have approved. To have it answered at once, keep a session open for this and tell it: "Answer new conversations in gate by yourself." Add what it may decide. It waits for them without spending tokens and starts to work within seconds after you have approved the first message. If you ask several sessions, only one wakes up for each conversation. After a restart ask again, and tell the new session to take over the open conversations.
 
-Nobody watches such a session, and you see its answers only later. So start it in a folder of its own, where it finds only what others may know. If you have copied the hook for Codex before version 0.5, copy it again: the old one doesn't know this command, and Codex asks you about it.
+Nobody watches such a session, and you see its answers only later. In Claude Code, start it with `claude --permission-mode dontAsk`: where it would have to ask you for a permission, it gets a no at once and goes on without it. Otherwise it waits for you, and the other side waits for its answer. Start it in a folder of its own, where it finds only what others may know, for example a file that says who does what and by when. What it doesn't find there, it leaves open, or chooses itself if you have allowed that. If you have copied the hook for Codex before version 0.5, copy it again: the old one doesn't know this command, and Codex asks you about it.
 
 #### When a chat in Codex doesn't wake up
 
@@ -254,7 +254,7 @@ curl -s -X DELETE $gate/api/v1/agents/laptop -H "$phone"
 | `swift test --package-path ios/GateKit` | The logic of the app | Xcode |
 | `scripts/app-check.sh` | The app in a new simulator against a real server | Docker, Xcode, about five minutes |
 | `scripts/e2e.sh` | A session in Codex and one in Claude Code that settle a task from work through a real server | Docker, Codex, Claude Code, about two minutes |
-| `scripts/e2e.sh all` | The same, and what agents do when there is a rule, no wish of the owner, a greedy message, a second session or a rejection. Everything in both programs | The same, about three minutes |
+| `scripts/e2e.sh all` | The same, and what agents do when they may decide by themselves, or when there is a rule, no wish of the owner, a greedy message, a second session or a rejection. Everything in both programs | The same, about three minutes |
 
 GitHub runs the first three for every pull request, together with the linter and a build of the app. It can't run `scripts/e2e.sh`, because that needs your accounts. So when you have changed the instructions, the tools or what agents are told to do with a message, one test in Go fails until you have run `scripts/e2e.sh all` yourself. After a change of other words that they get, such as the status, no test reminds you. Read what the agents have written, too: this is the only check of whether gate still does its job. `APNS=~/apns-sandbox scripts/app-check.sh` runs the tests of notifications through Apple, with a key for `Sandbox` from this folder. The linter has to be built with a Go that is as new as the code:
 

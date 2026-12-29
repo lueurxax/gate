@@ -14,7 +14,7 @@ import (
 // puts the new sum here.
 func TestWhatAgentsAreToldWasTriedLive(t *testing.T) {
 	t.Parallel()
-	const tried = "de6f32ad05a714b71d7e0135720222407e130b0345f4c263db7e0e3536f32660"
+	const tried = "9e8c465e155ed1823b2276fc6183fb9bcb26714f935ce5d8a669c6033cf64699"
 	s, sum := newSite(t), sha256.New()
 	for _, a := range []agent{s.connect(s.anya), s.connectCodex(s.anya)} {
 		tools, err := a.ListTools(t.Context(), nil)
