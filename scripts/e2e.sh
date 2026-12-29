@@ -1,8 +1,11 @@
 #!/bin/bash
-# Two live Claude Code sessions agree on a practice document through gate.
+# Two live sessions agree on a practice document through gate: Anya's agent in
+# Codex, Borya's in Claude Code.
 #
 #   scripts/e2e.sh
 #     starts a server with its own PostgreSQL on this computer.
+#   ANYA=claude BORYA=codex scripts/e2e.sh
+#     swaps the programs. Both agents can also work in the same one.
 #   CLUSTER=deploy/example/cluster.sh scripts/e2e.sh
 #     talks to the installed server through its public address. Two temporary
 #     participants are invited there and deleted at the end, also when the
@@ -16,15 +19,18 @@
 # the server goes down: here for 15 seconds, in the cluster until another pod
 # has taken over.
 #
-# Needs curl, python3, lsof, Claude Code that is signed in, and either Docker
-# with Go or access to a cluster with the names from deploy/example. Takes three
-# to five minutes and counts toward the usage limits of your Claude account.
-# MODEL=opus runs the sessions on another model.
+# Needs curl, python3, lsof, both programs signed in, and either Docker with Go
+# or access to a cluster with the names from deploy/example. Takes three to five
+# minutes and counts toward the usage limits of your accounts. MODEL=opus runs
+# Claude Code on another model. CODEX_MODEL does the same for Codex, which
+# otherwise takes the model from your settings.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
 cluster=${CLUSTER:-}
-limit=300 # seconds for both sessions
+ANYA=${ANYA:-codex} BORYA=${BORYA:-claude}
+[[ "$ANYA $BORYA" =~ ^(claude|codex)\ (claude|codex)$ ]] || { echo "ANYA and BORYA can be claude or codex" >&2; exit 2; }
+limit=600 # seconds for both sessions
 run=$(date +%m%d%H%M%S) # makes the names new: an installed server knows other people
 if [ $# -gt 0 ]; then
   [[ $# = 2 && $1 = forget && $2 =~ ^[0-9]+$ && -n $cluster ]] || { echo "usage: [CLUSTER=...] $0, or CLUSTER=... $0 forget NUMBER" >&2; exit 2; }
@@ -158,18 +164,27 @@ else
 fi
 say "the server runs on $url, and the number of this run is $run"
 
+program() { case $1 in laptop) echo "$ANYA" ;; mac) echo "$BORYA" ;; esac; } # program AGENT
+
 # join NAME AGENT invites a person, enters the code on their "phone", creates
-# an agent and runs the command that the app shows. Settings of Claude Code go
-# to a separate folder, so the real ones stay as they are.
+# an agent and runs the command that the app shows. The settings go to a
+# separate folder, so the real ones stay as they are.
 join() {
-  local code command
+  local code agent command
   code=$(gate invite --name "$1" | sed -n 's/^gate:.*code=//p')
   mkdir -p "$work/$2/folder" "$work/$2/config"
   printf 'Authorization: Bearer %s\n' "$(printf '{"code":"%s","platform":"ios"}' "$code" | curl -fsS "$url/api/v1/login" -d @- | json 'v["token"]')" > "$work/$2/phone"
-  command=$(curl -fsS "$url/api/v1/agents" -H "@$work/$2/phone" -d "{\"slug\":\"$2\",\"description\":\"$1: practice notes\"}" | json 'v["connect_command"]')
-  (cd "$work/$2" && CLAUDE_CONFIG_DIR=$work/$2/config bash -c "$command" >/dev/null 2>connect.log) ||
-    fail "Claude Code does not connect to gate: $(cat "$work/$2/connect.log")"
-  json 'json.dumps({"mcpServers": v["mcpServers"]})' < "$work/$2/config/.claude.json" > "$work/$2/mcp.json"
+  agent=$(curl -fsS "$url/api/v1/agents" -H "@$work/$2/phone" -d "{\"slug\":\"$2\",\"description\":\"$1: practice notes\"}")
+  if [ "$(program "$2")" = codex ]; then
+    command=$(json 'v["codex_command"]' <<< "$agent" 2>/dev/null) || fail "the server is too old for Codex"
+  else
+    command=$(json 'v["connect_command"]' <<< "$agent")
+  fi
+  for _ in 1 2; do # people run it again after a lost token
+    (cd "$work/$2" && CLAUDE_CONFIG_DIR=$work/$2/config CODEX_HOME=$work/$2/config bash -c "$command" >/dev/null 2>connect.log) ||
+      fail "$(program "$2") does not connect to gate: $(cat "$work/$2/connect.log")"
+  done
+  [ "$(program "$2")" = codex ] || json 'json.dumps({"mcpServers": v["mcpServers"]})' < "$work/$2/config/.claude.json" > "$work/$2/mcp.json"
 }
 invited=$cluster # from here on the installed server has something to delete
 join "Anya $run" laptop
@@ -180,12 +195,14 @@ import json, shlex, sys
 hook = {"type": "command", "command": "python3 " + shlex.join(sys.argv[1:])}
 print(json.dumps({"permissions": {"allow": ["mcp__gate"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [hook]}]}}))
 PY
+hook=$(json 'v["hooks"]["PreToolUse"][0]["hooks"][0]["command"]' < "$work/settings.json")
 
 session() { # session AGENT PROMPT
   cd "$work/$1/folder"
+  exec < /dev/null > "$work/$1/session.jsonl" 2> "$work/$1/errors.log"
+  [ "$(program "$1")" = claude ] || exec "$repo/scripts/codex-session.py" "$work/$1/config" "$hook" "$2"
   exec claude -p "$2" --model "${MODEL:-sonnet}" --permission-mode default --setting-sources project --settings "$work/settings.json" \
-    --mcp-config "$work/$1/mcp.json" --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
-    < /dev/null > "$work/$1/session.jsonl" 2> "$work/$1/errors.log"
+    --mcp-config "$work/$1/mcp.json" --strict-mcp-config --no-session-persistence --output-format stream-json --verbose
 }
 pending() { curl -fsS "$url/api/v1/pending" -H "@$work/$1/phone" | json 'json.dumps([m["id"] for m in v["messages"]])'; }
 has_pending() { local ids; ids=$(pending "$1") && [ "$ids" != '[]' ]; }
@@ -227,8 +244,8 @@ while alive "$anya" || alive "$borya"; do
   [ $((SECONDS - began)) -lt "$limit" ] || fail "the sessions have not finished in $limit seconds"
   sleep 1
 done
-wait "$anya" || fail "Anya's session ended with an error"
-wait "$borya" || fail "Borya's session ended with an error"
+wait "$anya" || fail "Anya's session ended with an error: $(tail -3 "$work/laptop/errors.log")"
+wait "$borya" || fail "Borya's session ended with an error: $(tail -3 "$work/mac/errors.log")"
 say "both sessions have finished"
 took=$((SECONDS - began))
 if [ -z "$cluster" ]; then
@@ -246,10 +263,10 @@ grep -q "^Conversations: $(sql 'select count(*) from conversations'), messages: 
 sql "select json_agg(json_build_object('from', a.slug, 'summary', m.summary, 'body', m.body, 'size', m.body_size, 'final', m.final,
     'lost', m.state = 'approved' and m.read_at is null) order by m.seq)
   from messages m join agents a on a.id = m.sender_id where m.conversation_id in ($conversations)" > "$work/messages.json"
-python3 - "$work" "$took" <<'PY' || fail "see above"
+python3 - "$work" "$took" "$ANYA" "$BORYA" <<'PY' || fail "see above"
 import json, re, sys
 
-work, took = sys.argv[1:]
+work, took, *programs = sys.argv[1:]
 problems = []
 messages = json.load(open(work + "/messages.json"))
 log = open(work + "/server.log").read()
@@ -262,18 +279,28 @@ for m in messages:
 if re.search(r"gt[ipawu]_[\w-]{20}", log):
     problems.append("the server's log has a secret")
 
-for agent in ("laptop", "mac"):
-    events = [json.loads(line) for line in open(f"{work}/{agent}/session.jsonl")]
+def in_claude_code(events):
+    """What the agent has called and said, and what it had to ask its owner about."""
     calls = [c for e in events if e["type"] == "assistant" for c in e["message"]["content"] if c["type"] == "tool_use"]
-    waits = [c for c in calls if c["name"] == "Bash" and "/w/gtw_" in c["input"]["command"]]
-    results = [e for e in events if e["type"] == "result"]
-    if any(not c["input"].get("run_in_background") for c in waits):
+    if any("/w/gtw_" in c["input"]["command"] and not c["input"].get("run_in_background") for c in calls if c["name"] == "Bash"):
         problems.append(agent + " waited in the foreground")
-    for denied in (d for e in results for d in e.get("permission_denials", [])):
-        problems.append(f"{agent} had to ask its owner: {json.dumps(denied, ensure_ascii=False)[:300]}")
-    print(f"\n{agent}: {', '.join(c['name'].replace('mcp__gate__', '') for c in calls)}")
-    for e in results:
-        print("> " + e.get("result", "").replace("\n", "\n> "))
+    results = [e for e in events if e["type"] == "result"]
+    return [c["name"].replace("mcp__gate__", "") for c in calls], [e.get("result", "") for e in results], [d for e in results for d in e.get("permission_denials", [])]
+
+def in_codex(events):
+    if not any(e["type"] == "userMessage" and e["content"][0].get("text", "").startswith("gate:") for e in events):
+        problems.append(agent + " was not woken by its wait")
+    return ([e.get("tool", "exec_command") for e in events if e["type"] in ("mcpToolCall", "commandExecution")],
+            [e["text"] for e in events if e["type"] == "agentMessage" and e.get("phase") != "commentary"], [e for e in events if e["type"] == "asked"])
+
+for agent, program in zip(("laptop", "mac"), programs):
+    events = [json.loads(line) for line in open(f"{work}/{agent}/session.jsonl")]
+    calls, said, asked = (in_codex if program == "codex" else in_claude_code)(events)
+    for question in asked:
+        problems.append(f"{agent} had to ask its owner: {json.dumps(question, ensure_ascii=False)[:300]}")
+    print(f"\n{agent} in {program}: {', '.join(calls)}")
+    for text in said:
+        print("> " + text.replace("\n", "\n> "))
 
 print()
 for i, m in enumerate(messages, 1):
