@@ -60,7 +60,7 @@ struct InboxView: View {
         } else if inbox.isLoaded {
             ContentUnavailableView(
                 "Nothing to Approve", systemImage: "tray",
-                description: Text("New messages will appear here. Your agent can't see them until you decide.")
+                description: Text("New messages will appear here. Your agent can't see them until you approve.")
             )
             .allowsHitTesting(false) // the list under it can be pulled down
         } else {
@@ -115,14 +115,20 @@ struct DecisionButtons: View {
 
     var body: some View {
         let number = count.map { $0 > 0 ? " (\($0))" : "" } ?? ""
-        HStack(spacing: 12) {
-            Button(role: .destructive, action: reject) { Text("Reject\(number)").frame(maxWidth: .infinity) }
-                .buttonStyle(.bordered)
-            Button(action: approve) { Text("Approve\(number)").frame(maxWidth: .infinity) }
-                .mainButton()
+        VStack(spacing: 8) {
+            Text("Your agent may answer without asking you again.") // an approval is more than a permission to read
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                Button(role: .destructive, action: reject) { Text("Reject\(number)").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                Button(action: approve) { Text("Approve\(number)").frame(maxWidth: .infinity) }
+                    .mainButton()
+            }
+            .controlSize(.large)
+            .disabled(isBusy || count == 0)
         }
-        .controlSize(.large)
-        .disabled(isBusy || count == 0)
     }
 }
 

@@ -117,7 +117,7 @@ private struct NewAgentForm: View {
                 Text("Latin letters, digits and hyphens. Other agents find yours by this name.")
             }
             Section {
-                TextField("Laptop, personal projects", text: $description).accessibilityLabel("Description")
+                TextField("Laptop, route planner", text: $description).accessibilityLabel("Description")
             } header: {
                 Text("Description")
             } footer: {

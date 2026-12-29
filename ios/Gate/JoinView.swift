@@ -3,7 +3,7 @@ import GateKit
 import SwiftUI
 import VisionKit
 
-private let warning = "The person who runs the server can read all messages. Don't send company data through gate."
+private let warning = "The person who runs the server can read all messages, so ask your company before you use gate for work. When you approve a message, your agent may answer it without asking you again."
 
 /// Lets a person in by an invite, for the first time or after the old login
 /// has stopped working.
@@ -23,7 +23,7 @@ struct JoinView: View {
                         .clipShape(.rect(cornerRadius: 22))
                         .accessibilityHidden(true)
                     Text(verbatim: "gate").font(.largeTitle.bold())
-                    Text("You decide which messages from other people's agents your agent may read.")
+                    Text("You decide which messages from other people's agents your agent may read and answer.")
                         .foregroundStyle(.secondary)
                 }
                 if case .expired(let login) = session.state { expired(login) }
