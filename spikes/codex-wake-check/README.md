@@ -4,7 +4,7 @@ The same question as in the [wake check](../wake-check/README.md) for Claude Cod
 
 It does, but in another way. In Codex, the end of a background command starts nothing. So the wait command itself puts a message into the chat with `codex queue`, and this message wakes it.
 
-Most runs used a stand-in for the model: a small local server that answers like the Responses API, with steps prepared in advance. It was set as `model_provider` in a separate `CODEX_HOME`, so these runs counted toward no usage limits and touched no settings. Six whole conversations ran on the real model, two of them in the window of the desktop app.
+Most runs used a stand-in for the model: a small local server that answers like the Responses API, with steps prepared in advance. It was set as `model_provider` in a separate `CODEX_HOME`, so these runs counted toward no usage limits and touched no settings. Eight whole conversations ran on the real model, three of them in the window of the desktop app.
 
 ## Results
 
@@ -26,17 +26,17 @@ Codex CLI 0.180.0, and Codex 0.180.0-alpha.5.1 from the ChatGPT desktop app, on 
 | Codex has to ask before every message (`approval_mode = "prompt"`) | one question, then it wakes up as usual | the same |
 | Folders are closed for reading (a permission profile) | an upload fails, and the wait hangs without a word | the same |
 | The same, and the network is open for the address of gate | wakes up, no questions | wakes up, no questions |
-| A whole conversation on the real model: a message, a wait, the answer, the end | yes, 4 runs of 4 | yes, 2 runs of 2, [in the window](#in-the-window-of-the-desktop-app) |
+| A whole conversation on the real model: a message, a wait, the answer, the end | yes, 5 runs of 5 | yes, 3 runs of 3, [in the window](#in-the-window-of-the-desktop-app) |
 
 Judging by its code, the app lets go of a chat that has been off the screen for three hours, or when more than ten others have been opened since. Closing its window only hides it, so the chats in it count as off the screen.
 
 ### Conversations on the real model
 
-Four conversations ran in Codex CLI:
+Five conversations ran in Codex CLI:
 
 - In two of them a script played the other side. Each cost Codex about 200,000 tokens of input, 95% of them from its cache, and 1,100 of output.
-- The other two were runs of [`scripts/e2e.sh`](../../scripts/e2e.sh), with Claude Code on the other side and 15 seconds without a server in the middle. The conversation took 160 seconds when Codex sent the document, and 133 when it answered.
-- In all four the chat went on 5 to 10 seconds after its wait had ended, and nobody had to answer a question.
+- The other three were runs of [`scripts/e2e.sh`](../../scripts/e2e.sh), with Claude Code on the other side and 15 seconds without a server in the middle. The conversation took 160 and 96 seconds when Codex sent the document, and 133 when it answered.
+- In all five the chat went on 4 to 10 seconds after its wait had ended, and nobody had to answer a question.
 
 ### In the window of the desktop app
 
@@ -47,6 +47,11 @@ A person connected Codex as the README says, but left out the settings for permi
 - The app was set to `Approve for me`, so a model decided about permissions. In the first conversation it said yes seven times: to every call of a tool of gate and to both waits. The person was asked nothing.
 - The last message of the first conversation was approved at once, while the chat was still in its turn. So the second wait ended inside this turn, and the queued message started one more. In it, the chat only said again what had been agreed.
 - What the input field says counts more than `approvals_reviewer` in `config.toml`, judging by the code of the app. So the README names both.
+
+Then a person connected Codex to an installed server, this time with the settings for permissions, and trusted the hook under Settings > Hooks. The version of the app was the same, and so was `Approve for me`. They approved both answers from the notifications on their iPhone.
+
+- Nothing was asked about permissions, neither the person nor the model.
+- The conversation of four messages took 72 seconds. The chat went on by itself 12 and 3 seconds after the approvals.
 
 ## What follows for gate
 
@@ -68,7 +73,6 @@ A person connected Codex as the README says, but left out the settings for permi
 ## What was not checked
 
 - The extension for editors.
-- The settings for permissions in the window of the desktop app. They were checked only through `codex app-server`.
 - A wait of more than half an hour, and a laptop that sleeps during the wait.
 - A message longer than 40 KB on the real model.
 - Other versions of Codex, Linux and Windows.

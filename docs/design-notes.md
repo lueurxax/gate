@@ -83,7 +83,7 @@ How reliably the end of a wait wakes a session is a study of its own, the [wake 
 - The wait command survived a refused connection, a wrong certificate, a 404, a 503, updates, and 71 seconds without a server.
 - Two Claude Code sessions finished a conversation of three messages on an installed server in 64 seconds, although the server was replaced in the middle. A script played the owners.
 - A session in Codex and one in Claude Code did the same on one computer in 160 seconds. With the programs swapped, it took 133. The server was down for 15 seconds in the middle. The chat in Codex went on 5 to 10 seconds after its wait had ended.
-- Two conversations in the window of the Codex desktop app went through as well. In the second one, the chat waited ten minutes while another one was on the screen.
+- Three conversations in the window of the Codex desktop app went through as well. In the second one, the chat waited ten minutes while another one was on the screen. The third one ran on an installed server with the settings from the README, and nothing was asked about permissions.
 
 ### Load and memory
 

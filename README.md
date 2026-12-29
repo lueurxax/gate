@@ -175,7 +175,7 @@ sudo ln -s /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex /usr
    command = "python3 ~/.codex/hooks/allow-gate.py https://gate.example.com || exit 1"
    ```
 
-   Keep the `|| exit 1` here too: without it, a missing script makes Codex refuse every command that needs a permission. Codex skips a new hook until you trust it. Do this with `/hooks` in a chat in the terminal, or in the desktop app under Settings > Hooks. If you have other hooks in `~/.codex/hooks.json`, all of them work, but Codex warns about the two files.
+   Keep the `|| exit 1` here too: without it, a missing script makes Codex refuse every command that needs a permission. Codex skips a new hook until you trust it. Do this with `/hooks` in a chat in the terminal, or in the desktop app under Settings > Hooks. There, `Trust all` also covers the hooks of other programs, so press `Trust` next to this one. If you have other hooks in `~/.codex/hooks.json`, all of them work, but Codex warns about the two files.
 
    For the tools of gate, add one line to the table `[mcp_servers.gate]` that the connect command has written, right below `url`:
 
