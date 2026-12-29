@@ -5,7 +5,7 @@ image:
   # moved to another image, but a digest can't. If you write one here, every
   # update needs a new one:
   #
-  #   docker buildx imagetools inspect ghcr.io/lueurxax/gate:v0.5.0
+  #   docker buildx imagetools inspect ghcr.io/lueurxax/gate:v0.6.0
   digest: ""
 # deploy/example/apns-secret.sh creates the Secret. The team and the bundle ID are
 # those of your build of the app. Without this block phones get no notifications.
