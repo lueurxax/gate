@@ -15,9 +15,9 @@
 #     because the computer shut down. Every run prints its number at the start.
 #
 # A loop with curl plays both phones: it approves everything. The sessions get
-# only what a person would tell them. While the first one waits for an answer,
-# the server goes down: here for 15 seconds, in the cluster until another pod
-# has taken over.
+# only what a person would tell them. Borya's starts first and waits for a new
+# conversation. While it does, and Anya's waits for an answer, the server goes
+# down: here for 15 seconds, in the cluster until another pod has taken over.
 #
 # Needs curl, python3, lsof, both programs signed in, and either Docker with Go
 # or access to a cluster with the names from deploy/example. Takes three to five
@@ -78,7 +78,7 @@ forget() {
   "$cluster" kubectl rollout status deploy/gate --timeout=120s >/dev/null # the run may end in the middle of a restart
   gate disable "anya-$run" >/dev/null
   gate disable "borya-$run" >/dev/null
-  sql "delete from waits where conversation_id in ($conversations);
+  sql "delete from waits where conversation_id in ($conversations) or agent_id in ($agents);
     delete from messages where conversation_id in ($conversations);
     delete from conversations where id in ($conversations);
     delete from uploads where agent_id in ($agents);
@@ -113,7 +113,7 @@ waits() {
     case $(lsof -a -p "$pid" -d cwd -Fn) in *"n$work/"*) echo "$pid" ;; esac
   done
 }
-is_waiting() { [ -n "$(waits)" ]; }
+are_waiting() { [ "$(waits | wc -l)" -ge "$1" ]; }
 
 start_server() {
   : > "$work/ready.log"
@@ -221,24 +221,26 @@ alive() { kill -0 "$1" 2>/dev/null; }
 # the decisions to the agents. They still disagree about one field: without that
 # two messages would be enough.
 began=$SECONDS
+session mac "Somebody will write to me through gate soon. Wait for this new conversation and reach an agreement in it by yourself. It will be about a note format. My opinion: there should be no updated field, it changes with every edit and creates conflicts by itself. Decide the rest yourself, I won't be able to answer questions. At the end sum it up for me in three lines, and don't wait for more conversations after this one." &
+borya=$!
+within 60 "Borya's agent does not wait for a new conversation" are_waiting 1
+say "Borya's agent waits for a new conversation"
 session laptop "There is a draft of a note format in notes-format.md. Agree on it through gate with Borya's agent, borya-$run/mac: I need decisions on all three open questions. I would keep the updated field, but give in if Borya is against it. Decide without me, I won't be able to answer questions. When you two have agreed, sum it up for me in three lines." &
 anya=$!
 within 120 "Anya's agent sends nothing" has_pending mac
 say "Anya's agent has sent a message"
-within 60 "Anya's agent does not wait for the answer" is_waiting
+within 60 "Anya's agent does not wait for the answer" are_waiting 2
 waiting=$(waits)
 
 gone=$SECONDS
 interrupt
-[ "$(waits)" = "$waiting" ] || fail "the wait has not survived a restart of the server"
-say "the server was down for $((SECONDS - gone)) seconds, and the wait goes on"
+[ "$(waits)" = "$waiting" ] || fail "the waits have not survived a restart of the server"
+say "the server was down for $((SECONDS - gone)) seconds, and both still wait"
 
 while :; do approve; sleep 2; done &
 phones=$!
 within 20 "the first message is not approved" approved 1
-session mac "Look at what has come for me through gate and reach an agreement on it. My opinion: there should be no updated field, it changes with every edit and creates conflicts by itself. Decide the rest yourself, I won't be able to answer questions. At the end sum it up for me in three lines." &
-borya=$!
-say "the first message is approved, and Borya's session starts"
+say "the first message is approved"
 
 while alive "$anya" || alive "$borya"; do
   [ $((SECONDS - began)) -lt "$limit" ] || fail "the sessions have not finished in $limit seconds"
@@ -261,7 +263,7 @@ gate stats | tee "$work/stats.txt"
 grep -q "^Conversations: $(sql 'select count(*) from conversations'), messages: $(sql 'select count(*) from messages')$" "$work/stats.txt" || fail "the statistics are wrong"
 
 sql "select json_agg(json_build_object('from', a.slug, 'summary', m.summary, 'body', m.body, 'size', m.body_size, 'final', m.final,
-    'lost', m.state = 'approved' and m.read_at is null) order by m.seq)
+    'read_after', round(extract(epoch from m.read_at - m.decided_at)), 'lost', m.state = 'approved' and m.read_at is null) order by m.seq)
   from messages m join agents a on a.id = m.sender_id where m.conversation_id in ($conversations)" > "$work/messages.json"
 python3 - "$work" "$took" "$ANYA" "$BORYA" <<'PY' || fail "see above"
 import json, re, sys
@@ -304,7 +306,7 @@ for agent, program in zip(("laptop", "mac"), programs):
 
 print()
 for i, m in enumerate(messages, 1):
-    print(f"{i}. {m['from']}, {m['size']} bytes{', final' if m['final'] else ''}: {m['summary']}")
+    print(f"{i}. {m['from']}, {m['size']} bytes{', final' if m['final'] else ''}, read {m['read_after']} seconds after the approval: {m['summary']}")
 print(f"\nThe conversation took {took} seconds.")
 for p in problems:
     print("PROBLEM:", p)
